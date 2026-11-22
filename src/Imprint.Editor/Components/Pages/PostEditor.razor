@@ -113,10 +113,10 @@ else
                     <button type="button" class="ed-btn" data-testid="post-submit-review" disabled
                             title="@($"{Reviewer} has it")">With @Reviewer</button>
                 }
-                else if (Reviewer is { } reviewer && _status is not (PostStatus.Approved or PostStatus.Scheduled))
+                else if (Recipients is { } recipients && _status is not (PostStatus.Approved or PostStatus.Scheduled))
                 {
                     <button type="button" class="ed-btn ed-btn-primary" data-testid="post-submit-review"
-                            title="@($"Send to {reviewer} for public relations review")"
+                            title="@($"Send to {recipients} for public relations review")"
                             @onclick="SubmitForReview">Send for review</button>
                 }
                 else if (_hold is null)
@@ -436,11 +436,20 @@ else
     private bool _askingChanges;
     private string _changesReason = "";
 
-    /// <summary>The site's reviewer, if it has one — the whole review flow hangs off this being non-null.</summary>
-    private string? Reviewer =>
-        Sites.Get(_siteId) is { ReviewerEmail: { Length: > 0 } email } site
-            ? site.ReviewerName is { Length: > 0 } name ? name : email
-            : null;
+    /// <summary>
+    /// The site's reviewers as one phrase ("Jimmy Borch or Lasse Overgaard"), if it has any — the whole
+    /// review flow hangs off this being non-null. "Or", because any one of them may answer.
+    /// </summary>
+    private string? Reviewer => Sites.Get(_siteId)?.ReviewerLabels("or");
+
+    /// <summary>Who a submission reaches: every reviewer is mailed ("Jimmy Borch and Lasse Overgaard").</summary>
+    private string? Recipients => Sites.Get(_siteId)?.ReviewerLabels("and");
+
+    /// <summary>Whether the site names more than one reviewer: then "one of them" approves, not "they".</summary>
+    private bool SeveralReviewers => Sites.Get(_siteId)?.Reviewers.Count > 1;
+
+    /// <summary>Who sent the post back, named only when that can be one person: the post does not record which of several did.</summary>
+    private string? SentBackBy => SeveralReviewers ? null : Reviewer;
 
     private bool IsFuture => _publishAt is { } at && at > DateTimeOffset.UtcNow;
 
@@ -452,9 +461,9 @@ else
     private string? StatusLine => _status switch
     {
         PostStatus.InReview when Reviewer is { } who =>
-            $"With {who} for review{Scheduled()}. Nothing publishes until they approve it.",
+            $"With {who} for review{Scheduled()}. Nothing publishes until {(SeveralReviewers ? "one of them approves" : "they approve")} it.",
         PostStatus.ChangesRequested =>
-            $"Sent back{(Reviewer is { } who ? $" by {who}" : "")}: {_reviewNote}",
+            $"Sent back{(SentBackBy is { } who ? $" by {who}" : "")}: {_reviewNote}",
         PostStatus.Approved =>
             "Approved, with no date yet — it stays here until someone sets one.",
         PostStatus.Scheduled =>
@@ -518,7 +527,7 @@ else
         await FlushBody();
         if (await Commands.Run(new SubmitPostForReview(_id, _locale.Value, _publishAt, null)))
         {
-            Toasts.Show($"Sent to {Reviewer} for review.");
+            Toasts.Show($"Sent to {Recipients} for review.");
             ApplyPost(await Store.LoadOrDefault<Post>(_id.Stream) ?? _post!);
         }
     }
@@ -907,13 +916,14 @@ else
 
         var locale = Sites.Get(post.SiteId)?.DefaultLocale ?? new Locale("en");
 
-        // Whether the signed-in user IS the reviewer decides which half of the workflow this
-        // screen shows. With auth off (dev, tests, trusted LAN) there is nobody to be, and the
-        // reviewing controls are the ones that appear — the same "open install" reading the rest
-        // of the editor takes.
+        // Whether the signed-in user IS one of the site's reviewers decides which half of the
+        // workflow this screen shows; a site may name several, and each gets the same controls.
+        // With auth off (dev, tests, trusted LAN) there is nobody to be, and the reviewing
+        // controls are the ones that appear — the same "open install" reading the rest of the
+        // editor takes.
         var me = await Access.UserAsync();
-        var isReviewer = Sites.Get(post.SiteId) is { ReviewerEmail: { Length: > 0 } reviewer }
-            && (me is null || string.Equals(me, reviewer, StringComparison.OrdinalIgnoreCase));
+        var isReviewer = Sites.Get(post.SiteId) is { HasReviewer: true } reviewed
+            && (me is null || reviewed.IsReviewer(me));
 
         // Published together, with no await in between, so no interleaving can observe a post
         // that is loaded and a body that is not.

@@ -58,6 +58,8 @@ using CreatePostCmd = Imprint.Authoring.Features.Posts.CreatePost.CreatePost;
 using ClassifyPostCmd = Imprint.Authoring.Features.Posts.ClassifyPost.ClassifyPost;
 using SetPostControlNotesCmd = Imprint.Authoring.Features.Posts.SetPostControlNotes.SetPostControlNotes;
 using SetSiteReviewerCmd = Imprint.Authoring.Features.Sites.SetSiteReviewer.SetSiteReviewer;
+using AddSiteReviewerCmd = Imprint.Authoring.Features.Sites.AddSiteReviewer.AddSiteReviewer;
+using RemoveSiteReviewerCmd = Imprint.Authoring.Features.Sites.RemoveSiteReviewer.RemoveSiteReviewer;
 using SubmitPostForReviewCmd = Imprint.Authoring.Features.Posts.SubmitPostForReview.SubmitPostForReview;
 using RequestPostChangesCmd = Imprint.Authoring.Features.Posts.RequestPostChanges.RequestPostChanges;
 using DeleteAssetCmd = Imprint.Authoring.Features.Assets.DeleteAsset.DeleteAsset;
@@ -169,7 +171,7 @@ public sealed class ImprintAuthoringMcpTools
     }
 
     [McpServerTool(Name = "get_site")]
-    [Description("One site's chrome: locales, navigation (with groups and children), footer link groups, the fine-print copy line, the llms.txt preamble and excluded paths, the theme (colour tokens and typography), the LinkedIn senders (key, name, author URN, whether each is a person or a page, and whether a LinkedIn update as it can be sent now), and the install's LinkedIn page connection that every page sender uses (whether the page app is set up, when a page admin connected it, until when it renews itself). Read this before set_navigation, set_copy_line, set_llms_preamble, set_llms_excluded_paths, set_typography or set_site_linkedin_senders — each carries the whole value, so you edit what you read back.")]
+    [Description("One site's chrome: locales, navigation (with groups and children), footer link groups, the fine-print copy line, the llms.txt preamble and excluded paths, the theme (colour tokens and typography), the public-relations reviewers (name and sign-in email each; empty means posts publish without review), the LinkedIn senders (key, name, author URN, whether each is a person or a page, and whether a LinkedIn update as it can be sent now), and the install's LinkedIn page connection that every page sender uses (whether the page app is set up, when a page admin connected it, until when it renews itself). Read this before set_navigation, set_copy_line, set_llms_preamble, set_llms_excluded_paths, set_typography or set_site_linkedin_senders — each carries the whole value, so you edit what you read back.")]
     public static object GetSite(
         [Description("The site id.")] string siteId,
         SiteOverview sites, PageList pages, Imprint.Authoring.Features.LinkedInUpdates.ILinkedInUpdatePoster linkedIn,
@@ -197,6 +199,10 @@ public sealed class ImprintAuthoringMcpTools
             // Read back for the same reason: set_site_environments replaces the whole list, and moving a site
             // to another address means reusing the folder the old site published into.
             environments = site.Environments.Select(e => (object)new { name = e.Name, path = e.Path, baseUrl = e.BaseUrl }).ToList(),
+            // Who clears the site's posts before they go public (name and sign-in email each), read back
+            // because add_site_reviewer and remove_site_reviewer change one person at a time and
+            // set_site_reviewer replaces them all. Empty: posts publish without review.
+            reviewers = ReviewersOf(sites, sid),
             // Read back because set_site_linkedin_senders replaces the whole list. "connected" is the scheduler's own
             // check: whether a LinkedIn update as this sender would be sent now (a person's own connection, or the
             // page connection). No token or secret is read out.
@@ -1305,7 +1311,7 @@ public sealed class ImprintAuthoringMcpTools
     }
 
     [McpServerTool(Name = "submit_post_for_review")]
-    [Description("Hand a post to the site's reviewer, with a proposed go-live date they may change (ISO 8601 with offset, e.g. 2026-09-01T09:00:00+02:00). Omit the date for 'to be decided'. Fails when the site has no reviewer configured — set one with set_site_reviewer. The reviewer is emailed if a mail relay is configured.")]
+    [Description("Hand a post to the site's reviewer, with a proposed go-live date they may change (ISO 8601 with offset, e.g. 2026-09-01T09:00:00+02:00). Omit the date for 'to be decided'. Fails when the site has no reviewer configured — set one with set_site_reviewer. Every reviewer is emailed if a mail relay is configured, and any one of them may approve it.")]
     public static async Task<object> SubmitPostForReview(
         [Description("The post id.")] string postId,
         [Description("Proposed go-live instant, ISO 8601 with offset; omit for 'to be decided'.")] string? proposedPublishAt,
@@ -1338,7 +1344,7 @@ public sealed class ImprintAuthoringMcpTools
     }
 
     [McpServerTool(Name = "set_site_reviewer")]
-    [Description("Name (or clear, with a blank email) the site's public-relations reviewer. With one set, posts on that site cannot be published directly: they are submitted, and the reviewer approves the words and the date. Naming someone does NOT grant them editor access — add them as a collaborator too.")]
+    [Description("Name (or clear, with a blank email) the site's public-relations reviewer. This REPLACES every reviewer the site has with this one person; to give a site a further reviewer beside the ones it has, use add_site_reviewer (get_site lists them). With one set, posts on that site cannot be published directly: they are submitted, and a reviewer approves the words and the date. Naming someone does NOT grant them editor access — add them as a collaborator too.")]
     public static async Task<object> SetSiteReviewer(
         [Description("The site id.")] string siteId,
         [Description("The reviewer's name, e.g. 'Lasse'.")] string? name,
@@ -1349,6 +1355,40 @@ public sealed class ImprintAuthoringMcpTools
         return await Dispatch(dispatcher, config, new SetSiteReviewerCmd(sid, name, email), ct,
             () => new { ok = true, siteId = sid.Compact, reviewer = email });
     }
+
+    // A site may name several reviewers: each is mailed when a post is submitted, and any one of them may
+    // approve it, send it back or sign a live article in the editor. Naming one is a setting, not a
+    // signature, so a service may do it; approving stays a person's (there is still no approve tool).
+    [McpServerTool(Name = "add_site_reviewer")]
+    [Description("Name a further public-relations reviewer for a site, beside the ones it already has (get_site lists them). Every reviewer is emailed when a post is submitted, and any one of them may approve it, send it back or sign a live article in the editor. The name is what an article they sign prints ('Signed by …'); the email must be the one they sign in to the editor with. Naming someone does NOT grant them editor access — add them as a collaborator too.")]
+    public static async Task<object> AddSiteReviewer(
+        [Description("The site id.")] string siteId,
+        [Description("The reviewer's name as signed articles should print it, e.g. 'Jimmy Borch'.")] string? name,
+        [Description("The email the reviewer signs in to the editor with.")] string email,
+        ICommandDispatcher dispatcher, IConfiguration config, SiteOverview sites, CancellationToken ct = default)
+    {
+        if (!TrySiteId(siteId, out var sid)) return Fail("invalid siteId");
+        if (sites.Get(sid) is null) return Fail("unknown site");
+        return await Dispatch(dispatcher, config, new AddSiteReviewerCmd(sid, name, email ?? ""), ct,
+            () => new { ok = true, siteId = sid.Compact, reviewers = ReviewersOf(sites, sid) });
+    }
+
+    [McpServerTool(Name = "remove_site_reviewer")]
+    [Description("Take one public-relations reviewer off a site, by the email they sign in with; the others keep reviewing. Removing the last one makes the site's posts publish without review again.")]
+    public static async Task<object> RemoveSiteReviewer(
+        [Description("The site id.")] string siteId,
+        [Description("The reviewer's email.")] string email,
+        ICommandDispatcher dispatcher, IConfiguration config, SiteOverview sites, CancellationToken ct = default)
+    {
+        if (!TrySiteId(siteId, out var sid)) return Fail("invalid siteId");
+        if (sites.Get(sid) is null) return Fail("unknown site");
+        return await Dispatch(dispatcher, config, new RemoveSiteReviewerCmd(sid, email ?? ""), ct,
+            () => new { ok = true, siteId = sid.Compact, reviewers = ReviewersOf(sites, sid) });
+    }
+
+    /// <summary>A site's reviewers as get_site reads them: name and sign-in email, in the order they were named.</summary>
+    private static List<object> ReviewersOf(SiteOverview sites, SiteId sid) =>
+        [.. (sites.Get(sid)?.Reviewers ?? []).Select(r => (object)new { name = r.Name, email = r.Email })];
 
     private static bool TryInstant(string? text, out DateTimeOffset? instant)
     {

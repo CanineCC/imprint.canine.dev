@@ -42,6 +42,7 @@ public sealed class Site : AggregateRoot
 
     private readonly List<Locale> _locales = [];
     private readonly List<string> _collaborators = [];
+    private readonly List<SiteReviewer> _reviewers = [];
     private IReadOnlyList<NavigationItem> _navigation = [];
     private IReadOnlyList<FooterLinkGroup> _footerGroups = [];
     private IReadOnlyList<DeployEnvironment> _environments = [];
@@ -161,14 +162,30 @@ public sealed class Site : AggregateRoot
     // actor (see SiteOverview), so the two never drift.
     public IReadOnlyList<string> Collaborators => _collaborators;
 
-    /// <summary>The reviewer who signs posts off before they go public; null when the site has none.</summary>
-    public string? ReviewerName { get; private set; }
-
-    /// <summary>Where the "please review this" mail goes. Null when the site has no reviewer.</summary>
-    public string? ReviewerEmail { get; private set; }
+    /// <summary>
+    /// The people who sign posts off before they go public, in the order they were named; empty when the
+    /// site has none. Each is mailed when a post is submitted, and any one of them may approve it.
+    /// </summary>
+    public IReadOnlyList<SiteReviewer> Reviewers => _reviewers;
 
     /// <summary>Whether posts on this site need a sign-off at all.</summary>
-    public bool HasReviewer => ReviewerEmail is { Length: > 0 };
+    public bool HasReviewer => _reviewers.Count > 0;
+
+    /// <summary>Whether <paramref name="login"/> is one of the site's reviewers (emails match without regard to case).</summary>
+    public bool IsReviewer(string? login) => ReviewerFor(login) is not null;
+
+    /// <summary>The reviewer who signs in as <paramref name="login"/>, or null when that login reviews nothing here.</summary>
+    public SiteReviewer? ReviewerFor(string? login) =>
+        login is { Length: > 0 }
+            ? _reviewers.FirstOrDefault(r => string.Equals(r.Email, login, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+    /// <summary>
+    /// The reviewers as one phrase for a sentence, by name (the email when a reviewer has no name):
+    /// "Jimmy Borch", "Jimmy Borch or Lasse Overgaard". Null when the site has no reviewer.
+    /// </summary>
+    public string? ReviewerLabels(string conjunction) =>
+        HasReviewer ? SiteReviewer.Join([.. _reviewers.Select(r => r.Label)], conjunction) : null;
 
     /// <summary>The site's posts in the order its editors put them; posts not in it come after, newest first.</summary>
     public IReadOnlyList<PostId> PostOrder { get; private set; } = [];
@@ -941,10 +958,11 @@ public sealed class Site : AggregateRoot
     }
 
     /// <summary>
-    /// Names the person who reviews posts before they go public, or clears the role when the
-    /// email is blank. Validates shape only, like <see cref="AddCollaborator"/> — and note that
-    /// naming a reviewer does NOT grant them access: they need to be a collaborator too, which is
-    /// a separate, visible decision rather than a side effect of filling in a field.
+    /// Names the ONE person who reviews posts before they go public, replacing every reviewer the
+    /// site had, or clears the role when the email is blank. Validates shape only, like
+    /// <see cref="AddCollaborator"/> — and note that naming a reviewer does NOT grant them access:
+    /// they need to be a collaborator too, which is a separate, visible decision rather than a side
+    /// effect of filling in a field. A second reviewer is added with <see cref="AddReviewer"/>.
     /// </summary>
     public void SetReviewer(string? name, string? email)
     {
@@ -955,12 +973,51 @@ public sealed class Site : AggregateRoot
             person = null;   // a name with nobody to mail is not a reviewer
         }
 
-        if (string.Equals(address, ReviewerEmail, StringComparison.OrdinalIgnoreCase) && person == ReviewerName)
+        var unchanged = address is null
+            ? _reviewers.Count == 0
+            : _reviewers is [var only]
+              && string.Equals(only.Email, address, StringComparison.OrdinalIgnoreCase)
+              && only.Name == person;
+        if (unchanged)
         {
             return;
         }
 
         Raise(new SiteReviewerSet(person, address));
+    }
+
+    /// <summary>
+    /// Names a further reviewer, beside the ones the site already has: each of them is mailed when a post
+    /// is submitted, and any one of them may approve it. The name is what an article they sign prints.
+    /// Shape-only validation and no access granted, exactly as <see cref="SetReviewer"/>.
+    /// </summary>
+    public void AddReviewer(string? name, string email)
+    {
+        var address = ValidCollaboratorEmail(email);
+        var person = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        if (IsReviewer(address))
+        {
+            throw new DomainException($"'{address}' already reviews posts on this site.");
+        }
+
+        if (_reviewers.Count >= MaxCollaborators)
+        {
+            throw new DomainException($"A site can have at most {MaxCollaborators} reviewers.");
+        }
+
+        Raise(new SiteReviewerAdded(person, address));
+    }
+
+    /// <summary>Takes one reviewer off the site. Removing the last one makes posts publish without review again.</summary>
+    public void RemoveReviewer(string email)
+    {
+        var address = ValidCollaboratorEmail(email);
+        if (!IsReviewer(address))
+        {
+            throw new DomainException($"'{address}' is not a reviewer on this site.");
+        }
+
+        Raise(new SiteReviewerRemoved(address));
     }
 
     public void RemoveCollaborator(string email)
@@ -1090,8 +1147,19 @@ public sealed class Site : AggregateRoot
                 PostOrder = [.. e.Posts];
                 break;
             case SiteReviewerSet e:
-                ReviewerName = e.Name;
-                ReviewerEmail = e.Email;
+                // One person, replacing every reviewer before them; a blank email clears them all.
+                _reviewers.Clear();
+                if (e.Email is { Length: > 0 } email)
+                {
+                    _reviewers.Add(new SiteReviewer(e.Name, email));
+                }
+
+                break;
+            case SiteReviewerAdded e:
+                _reviewers.Add(new SiteReviewer(e.Name, e.Email));
+                break;
+            case SiteReviewerRemoved e:
+                _reviewers.RemoveAll(r => string.Equals(r.Email, e.Email, StringComparison.OrdinalIgnoreCase));
                 break;
             case SiteCollaboratorAdded e:
                 _collaborators.Add(e.Email);

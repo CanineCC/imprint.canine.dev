@@ -81,7 +81,7 @@ public sealed class ReviewMailer(
                 continue;
             }
 
-            if (site.ReviewerEmail is not { Length: > 0 } reviewer)
+            if (!site.HasReviewer)
             {
                 logger.LogWarning(
                     "Post '{Slug}' was submitted for review but '{Site}' has no reviewer configured.",
@@ -89,9 +89,10 @@ public sealed class ReviewMailer(
                 continue;
             }
 
+            // Every reviewer: any one of them may answer, so each has to know it is waiting.
             var title = post.Title.Resolve(site.DefaultLocale, site.DefaultLocale);
             await relay.Send(
-                [reviewer],
+                [.. site.Reviewers.Select(r => r.Email)],
                 $"[{site.Name}] Review requested: {title}",
                 Body(request, title, site.Name),
                 replyTo: request.SubmittedBy.Contains('@') ? request.SubmittedBy : null,

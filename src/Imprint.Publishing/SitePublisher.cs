@@ -2041,7 +2041,7 @@ public sealed class SitePublisher(
                 [
                     new("status", ResourceCenterStatus(post)),
                     new("products", string.Join(',', post.Products)),
-                    new("reviewer", site.ReviewerName ?? ""),
+                    new("reviewer", ReviewerNames()),
                     new("version", post.Version?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""),
                     new("date", post.Version is null ? "" : EditorialTime.ForReader(post.PublishedAt)),
                     new("signer", signer),
@@ -2281,14 +2281,16 @@ public sealed class SitePublisher(
             return [.. contents];
         }
 
-        /// <summary>The name to print for whoever signed: the site reviewer's name when the approving
-        /// login is the reviewer's, otherwise empty (the record then says "a named person"). The login
-        /// itself is an email address and is never printed.</summary>
-        private string SignerName(string? login) =>
-            login is not null && site.ReviewerEmail is { Length: > 0 } email
-                && string.Equals(login, email, StringComparison.OrdinalIgnoreCase)
-                ? site.ReviewerName ?? ""
-                : "";
+        /// <summary>The name to print for whoever signed: the name of the site reviewer whose login
+        /// approved (a site may name several), otherwise empty (the record then says "a named person").
+        /// The login itself is an email address and is never printed.</summary>
+        private string SignerName(string? login) => site.ReviewerFor(login)?.Name ?? "";
+
+        /// <summary>Who a draft's record says it waits on: the reviewers' NAMES, "Jimmy Borch or Lasse
+        /// Overgaard" (any one may sign). A reviewer without a name is left out rather than printed as
+        /// an email; with no name at all the record says "the reviewer".</summary>
+        private string ReviewerNames() =>
+            SiteReviewer.Join([.. site.Reviewers.Select(r => r.Name).OfType<string>().Where(n => n.Length > 0)], "or");
 
         private static NodeId ArticleNodeId(PostId post, string part)
         {

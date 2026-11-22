@@ -10,7 +10,8 @@
 @using Imprint.Authoring.Features.Sites.ChangeNavigation
 @using Imprint.Authoring.Features.Sites.ClaimSite
 @using Imprint.Authoring.Features.Sites.RemoveCollaborator
-@using Imprint.Authoring.Features.Sites.SetSiteReviewer
+@using Imprint.Authoring.Features.Sites.AddSiteReviewer
+@using Imprint.Authoring.Features.Sites.RemoveSiteReviewer
 @using Imprint.Authoring.Features.Sites.SetSiteLinkedInSenders
 @using Imprint.Editor.LinkedIn
 @using Imprint.Authoring.Features.Sites.SetCopyLine
@@ -346,22 +347,45 @@
 
             @* ---- Public relations review ----
                Naming a reviewer changes what publishing MEANS on this site: the author's Publish
-               button becomes "Send for review", and nothing reaches the public until the reviewer
+               button becomes "Send for review", and nothing reaches the public until a reviewer
                approves it. That is why the consequence is spelled out here rather than left to be
-               discovered on the first post. *@
+               discovered on the first post. A site may name several reviewers (owner 2026-11-21:
+               Lasse and Jimmy both clear the resource center's articles); each is mailed, and any
+               one of them may approve. *@
             <h3 class="settings-subhead" id="set-review">Public relations review</h3>
             <p class="settings-hint">
                 Name someone here and posts on this site stop publishing directly: the author sends
-                them for review, the reviewer is emailed, and they approve the words <em>and</em> the
-                go-live date before anything appears. Leave it empty to publish without review.
-                @if (site.ReviewerEmail is { Length: > 0 } current && !site.Collaborators.Contains(current, StringComparer.OrdinalIgnoreCase) && !string.Equals(Sites.OwnerOf(site.Id), current, StringComparison.OrdinalIgnoreCase))
-                {
-                    <text>
-                        <strong>@current cannot open this site yet</strong> — add them as an editor above,
-                        or they will have nothing to approve with.
-                    </text>
-                }
+                them for review, every reviewer is emailed, and any one of them approves the words
+                <em>and</em> the go-live date before anything appears. An article a reviewer signs
+                shows their name. Leave the list empty to publish without review.
             </p>
+
+            @if (site.Reviewers.Count > 0)
+            {
+                <ul class="people-list" data-testid="site-reviewers">
+                    @foreach (var reviewer in site.Reviewers)
+                    {
+                        <li class="people-row" @key="reviewer.Email">
+                            <span class="people-email">@(reviewer.Name is { Length: > 0 } name ? $"{name} · {reviewer.Email}" : reviewer.Email)</span>
+                            <span class="people-role">Reviewer</span>
+                            @if (_isOwner)
+                            {
+                                <button type="button" class="ed-btn ed-btn-ghost ed-btn-danger" title="Stop reviewing"
+                                        aria-label="@($"Remove {reviewer.Label} as a reviewer")" data-testid="site-reviewer-remove"
+                                        disabled="@(!_interactive || _busy)" @onclick="() => RemoveReviewer(site, reviewer)">✕</button>
+                            }
+                        </li>
+                    }
+                </ul>
+                @foreach (var locked in site.Reviewers.Where(r => !site.Collaborators.Contains(r.Email, StringComparer.OrdinalIgnoreCase)
+                              && !string.Equals(Sites.OwnerOf(site.Id), r.Email, StringComparison.OrdinalIgnoreCase)))
+                {
+                    <p class="settings-hint">
+                        <strong>@locked.Email cannot open this site yet</strong> — add them as an editor above,
+                        or they will have nothing to approve with.
+                    </p>
+                }
+            }
 
             <div class="settings-row">
                 <input class="ed-input" placeholder="Name (e.g. Lasse)" aria-label="Reviewer name"
@@ -370,10 +394,9 @@
                 <input class="ed-input" type="email" placeholder="reviewer@example.com" aria-label="Reviewer email"
                        data-testid="site-reviewer-email" disabled="@(!_interactive || _busy || !_isOwner)"
                        @bind="_reviewerEmail" @bind:event="oninput" />
-                <button type="button" class="ed-btn ed-btn-primary" data-testid="site-reviewer-save"
-                        disabled="@(!_interactive || _busy || !_isOwner)" @onclick="() => SaveReviewer(site)">
-                    @(_reviewerEmail.Trim().Length == 0 ? "Clear reviewer" : "Save reviewer")
-                </button>
+                <button type="button" class="ed-btn ed-btn-primary" data-testid="site-reviewer-add"
+                        disabled="@(!_interactive || _busy || !_isOwner || _reviewerEmail.Trim().Length == 0)"
+                        @onclick="() => AddReviewer(site)">Add reviewer</button>
             </div>
         </section>
 
@@ -785,8 +808,9 @@
 
         _loadedId = id;
         _name = _site?.Name ?? "";
-        _reviewerName = _site?.ReviewerName ?? "";
-        _reviewerEmail = _site?.ReviewerEmail ?? "";
+        // The reviewer fields name the NEXT reviewer to add; the ones already named are listed above them.
+        _reviewerName = "";
+        _reviewerEmail = "";
         SeedEnvs();
         SeedSenders();
         SeedChrome();
@@ -1240,13 +1264,34 @@
         }
     }
 
-    private async Task SaveReviewer(Site site)
+    private async Task AddReviewer(Site site)
     {
-        if (await Commands.Run(new SetSiteReviewer(site.Id, _reviewerName, _reviewerEmail)))
+        if (_busy || _reviewerEmail.Trim().Length == 0)
         {
-            Toasts.Show(_reviewerEmail.Trim().Length == 0
-                ? "Reviewer cleared — posts publish directly again."
-                : $"{(_reviewerName.Trim().Length > 0 ? _reviewerName.Trim() : _reviewerEmail.Trim())} reviews posts on this site.");
+            return;
+        }
+
+        var who = _reviewerName.Trim().Length > 0 ? _reviewerName.Trim() : _reviewerEmail.Trim();
+        if (await Commands.Run(new AddSiteReviewer(site.Id, _reviewerName, _reviewerEmail.Trim())))
+        {
+            Toasts.Show($"{who} reviews posts on this site.");
+            _reviewerName = "";
+            _reviewerEmail = "";
+        }
+    }
+
+    private async Task RemoveReviewer(Site site, SiteReviewer reviewer)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        if (await Commands.Run(new RemoveSiteReviewer(site.Id, reviewer.Email)))
+        {
+            Toasts.Show(Sites.Get(site.Id) is { HasReviewer: true }
+                ? $"{reviewer.Label} no longer reviews posts on this site."
+                : "Reviewer removed — posts publish directly again.");
         }
     }
 

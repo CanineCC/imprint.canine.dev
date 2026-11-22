@@ -11,6 +11,7 @@ using Imprint.Authoring.Features.Posts.PublishPost;
 using Imprint.Authoring.Features.Posts.SignPublishedPost;
 using Imprint.Authoring.Features.Posts.SubmitPostForReview;
 using Imprint.Authoring.Features.Posts.UnpublishPost;
+using Imprint.Authoring.Features.Sites.AddSiteReviewer;
 using Imprint.Authoring.Features.Sites.SetByline;
 using Imprint.Authoring.Features.Sites.SetSiteReviewer;
 using Imprint.Authoring.Projections;
@@ -360,6 +361,59 @@ public sealed class ResourceCenterPublishingTests
         Assert.Contains("<span class=\"rc-st review\">In review</span>", review, StringComparison.Ordinal);
         Assert.Contains("Awaiting Jimmy Borch", review, StringComparison.Ordinal);
         Assert.DoesNotContain(Login, review, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // A site may name several reviewers (owner 2026-11-21: Lasse and Jimmy both sign the resource center's
+    // articles). Whoever of them signs, the article prints THAT person's name, never a login.
+    private const string SecondLogin = "lasse@example.com";
+
+    [Fact]
+    public async Task An_article_signed_by_a_second_reviewer_prints_that_reviewers_name()
+    {
+        await using var host = NewHost();
+        var site = await host.CreateSite("Resource Center", kind: SiteKind.ResourceCenter);
+        await host.Ok(new SetSiteReviewer(site, "Jimmy Borch", Login));
+        await host.Ok(new AddSiteReviewer(site, "Lasse Overgaard", SecondLogin));
+        var id = PostId.New();
+        await host.Ok(new CreatePost(id, site, "Read-only by design", "read-only-by-design", En, "guide", ["assert"]));
+        await host.Ok(new ChangePostBody(id, En, Body));
+        await host.Ok(new SubmitPostForReview(id, En, null, null));
+        var metadata = host.Services.GetRequiredService<EventMetadataProvider>();
+        var person = metadata.ActorSource;
+        metadata.ActorSource = () => SecondLogin;
+        try
+        {
+            await host.Ok(new ApprovePostReview(id, null));
+        }
+        finally
+        {
+            metadata.ActorSource = person;
+        }
+
+        await host.Ok(new PublishPost(id, En));
+        await host.Publisher.Synchronize();
+
+        var article = host.ReadText("read-only-by-design/index.html");
+        Assert.Contains("Signed by Lasse Overgaard", article, StringComparison.Ordinal);
+        Assert.DoesNotContain("Signed by Jimmy Borch", article, StringComparison.Ordinal);
+        Assert.DoesNotContain("A named person", article, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecondLogin, article, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task A_draft_in_review_on_a_site_with_two_reviewers_awaits_either_of_them()
+    {
+        await using var host = NewHost();
+        var site = await host.CreateSite("Resource Center", kind: SiteKind.ResourceCenter);
+        await host.Ok(new SetSiteReviewer(site, "Jimmy Borch", Login));
+        await host.Ok(new AddSiteReviewer(site, "Lasse Overgaard", SecondLogin));
+        await Draft(host, site, "in-review", "In review", "essay", ["assert"], Body, "Sent.", submit: true);
+
+        var folder = await Preview(host, site);
+        var review = File.ReadAllText(Path.Combine(folder, "in-review", "index.html"));
+
+        Assert.Contains("Awaiting Jimmy Borch or Lasse Overgaard", review, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecondLogin, review, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

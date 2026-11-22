@@ -219,10 +219,12 @@ public static class AuthoringApi
                 byline = site.Byline is null ? null : new { name = Localized(site.Byline.Name), url = site.Byline.Url },
                 // Who has to clear a post before it goes public, and therefore whether posts on
                 // this site can be published directly at all. Readable because it is settable:
-                // a caller that can name a reviewer and not confirm one is flying blind.
-                reviewer = site.ReviewerEmail is { Length: > 0 }
-                    ? (object)new { name = site.ReviewerName, email = site.ReviewerEmail }
+                // a caller that can name a reviewer and not confirm one is flying blind. "reviewer" is
+                // the first one named, as it read before a site could name several; "reviewers" is all.
+                reviewer = site.Reviewers is [var first, ..]
+                    ? (object)new { name = first.Name, email = first.Email }
                     : null,
+                reviewers = site.Reviewers.Select(r => (object)new { name = r.Name, email = r.Email }).ToList(),
                 // Who the site's articles may post to LinkedIn as (a LinkedIn organization page each).
                 linkedInSenders = site.LinkedInSenders
                     .Select(sender => (object)new { key = sender.Key, name = sender.Name, organizationUrn = sender.OrganizationUrn })

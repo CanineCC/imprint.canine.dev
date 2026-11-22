@@ -59,9 +59,10 @@ public sealed class SiteAccess(KeycloakOptions auth, EditorActor actor, SiteOver
             return PostPass.Edit;
         }
 
+        // Any of the site's reviewers: a site may name several, and each is mailed the same link.
         return review is not PostReview.None
-               && sites.Get(siteId) is { ReviewerEmail: { Length: > 0 } reviewer }
-               && string.Equals(reviewer, me, StringComparison.OrdinalIgnoreCase)
+               && sites.Get(siteId) is { } site
+               && site.IsReviewer(me)
             ? PostPass.Review
             : PostPass.None;
     }

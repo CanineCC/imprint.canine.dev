@@ -20,9 +20,10 @@ namespace Imprint.Publishing;
 /// <para>★ A TEMPLATE HERE NEVER RENDERS NOTHING. A templated widget that returns null is not baked, and an
 /// unbaked widget is styled as a loading placeholder: the dashed empty box the owner found beside a draft on
 /// 2026-10-28. The record and the left column therefore always say something, a draft included.</para>
-/// <para>★ A SIGNER IS A NAME OR NOTHING. The publisher resolves the approving login to the site
-/// reviewer's name; a login that is not the reviewer's reaches this file as an empty string, and the
-/// record then says "A named person". An email address never reaches a template.</para>
+/// <para>★ A SIGNER IS A NAME OR NOTHING. The publisher resolves the approving login to the name of the
+/// site reviewer it belongs to (a site may name several); a login that is no reviewer's reaches this file
+/// as an empty string, and the record then says "A named person". An email address never reaches a
+/// template.</para>
 /// </remarks>
 public static class ResourceCenterTemplates
 {

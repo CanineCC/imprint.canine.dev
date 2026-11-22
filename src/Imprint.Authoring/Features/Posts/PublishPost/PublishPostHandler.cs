@@ -30,7 +30,7 @@ public sealed class PublishPostHandler(IAggregateStore store, IWidgetCatalog wid
         if (site.HasReviewer && !post.IsApproved && !post.IsPublished)
         {
             return Result.Fail(
-                $"'{site.Name}' publishes through review: {site.ReviewerName ?? site.ReviewerEmail} has to approve " +
+                $"'{site.Name}' publishes through review: {site.ReviewerLabels("or")} has to approve " +
                 "this post before it can go live. Send it for review instead.");
         }
 

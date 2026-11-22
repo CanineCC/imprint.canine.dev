@@ -36,7 +36,7 @@ public sealed class ReviewerPostPassTests
     }
 
     /// <summary>A projection holding one site: created by <see cref="Owner"/>, reviewed by whoever.</summary>
-    private static SiteOverview Sites(string? reviewer = Reviewer, string? collaborator = null)
+    private static SiteOverview Sites(string? reviewer = Reviewer, string? collaborator = null, string? secondReviewer = null)
     {
         var overview = new SiteOverview();
         var position = 0L;
@@ -48,6 +48,11 @@ public sealed class ReviewerPostPassTests
         if (reviewer is not null)
         {
             Apply(new SiteReviewerSet("Lasse", reviewer));
+        }
+
+        if (secondReviewer is not null)
+        {
+            Apply(new SiteReviewerAdded("Jimmy", secondReviewer));
         }
 
         if (collaborator is not null)
@@ -144,5 +149,29 @@ public sealed class ReviewerPostPassTests
     {
         var access = AccessFor(Stranger, Sites(reviewer: null));
         Assert.Equal(PostPass.None, await access.PassForAsync(Site, PostReview.Pending));
+    }
+
+    // A site may name several reviewers (owner 2026-11-21): each gets the same pass as the first.
+    private const string SecondReviewer = "jimmy@canine.dev";
+
+    [Fact]
+    public async Task A_second_reviewer_may_open_a_post_that_has_been_handed_to_them()
+    {
+        var access = AccessFor(SecondReviewer, Sites(secondReviewer: SecondReviewer));
+        Assert.Equal(PostPass.Review, await access.PassForAsync(Site, PostReview.Pending));
+    }
+
+    [Fact]
+    public async Task The_first_reviewer_keeps_the_pass_when_a_second_is_named()
+    {
+        var access = AccessFor(Reviewer, Sites(secondReviewer: SecondReviewer));
+        Assert.Equal(PostPass.Review, await access.PassForAsync(Site, PostReview.Pending));
+    }
+
+    [Fact]
+    public async Task A_second_reviewer_may_not_open_a_draft_that_was_never_submitted()
+    {
+        var access = AccessFor(SecondReviewer, Sites(secondReviewer: SecondReviewer));
+        Assert.Equal(PostPass.None, await access.PassForAsync(Site, PostReview.None));
     }
 }

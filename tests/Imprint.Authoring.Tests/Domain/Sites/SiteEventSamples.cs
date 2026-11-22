@@ -110,6 +110,9 @@ public sealed class SiteEventSamples : IEventSampleProvider
             // round-trip.
             yield return new SiteReviewerSet("Lasse", "lasse@example.com");
             yield return new SiteReviewerSet(null, null);
+            yield return new SiteReviewerAdded("Jimmy", "jimmy@example.com");
+            yield return new SiteReviewerAdded(null, "second@example.com");
+            yield return new SiteReviewerRemoved("jimmy@example.com");
 
             yield return new SiteEnvironmentsChanged([
                 new DeployEnvironment("Test", "/srv/www/acme/test"),

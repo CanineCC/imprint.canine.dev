@@ -261,7 +261,7 @@ public sealed class PostEditorTests(EditorFixture fixture)
         await page.WaitForInteractive();
         await page.FillAsync("[data-testid='site-reviewer-name']", "Lasse");
         await page.FillAsync("[data-testid='site-reviewer-email']", "lasse@example.test");
-        await page.ClickAsync("[data-testid='site-reviewer-save']");
+        await page.ClickAsync("[data-testid='site-reviewer-add']");
         await Expect(page.Locator(".ed-toast").First).ToContainTextAsync("Lasse");
 
         // ---- back on the post: Publish is gone, because it would only be refused
@@ -312,9 +312,7 @@ public sealed class PostEditorTests(EditorFixture fixture)
         // Leave the fixture's shared site as it was for every other test in the collection.
         await page.GotoAsync($"/sites/{siteId}/settings");
         await page.WaitForInteractive();
-        await page.FillAsync("[data-testid='site-reviewer-email']", "");
-        await page.FillAsync("[data-testid='site-reviewer-name']", "");
-        await page.ClickAsync("[data-testid='site-reviewer-save']");
+        await page.ClickAsync("[data-testid='site-reviewer-remove']");
         await Expect(page.Locator(".ed-toast").First).ToContainTextAsync("publish directly");
     }
 

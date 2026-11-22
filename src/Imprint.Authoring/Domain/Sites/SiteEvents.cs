@@ -256,9 +256,19 @@ public sealed record SitePostOrderChanged(IReadOnlyList<PostId> Posts)
 
 // The person who has to clear a post before it reaches the public — "Public Relations Review".
 // Per site, because one blog's reviewer is not another's. Null clears the role, and with no
-// reviewer a site publishes exactly as it always did.
+// reviewer a site publishes exactly as it always did. It names ONE person and replaces every
+// reviewer the site had: the event predates sites with more than one (see SiteReviewerAdded).
 [EventType("site.reviewer-set", 1)]
 public sealed record SiteReviewerSet(string? Name, string? Email);
+
+// A further reviewer beside the ones already named (owner 2026-11-21: Lasse and Jimmy both clear the
+// resource center's articles). Every reviewer is mailed when a post is submitted, and any one of them
+// may approve it, send it back or sign a live article; the name is what that signature prints.
+[EventType("site.reviewer-added", 1)]
+public sealed record SiteReviewerAdded(string? Name, string Email);
+
+[EventType("site.reviewer-removed", 1)]
+public sealed record SiteReviewerRemoved(string Email);
 
 [EventType("site.collaborator-added", 1)]
 public sealed record SiteCollaboratorAdded(string Email);

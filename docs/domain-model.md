@@ -65,7 +65,9 @@ navigation items, deleted flag. Stream: `site-{id}`.
 | `site.theme-token-changed` | `string Token, string Light, string Dark` | Invariant: token ∈ closed set; values are valid CSS colors (validated syntactically). |
 | `site.typography-changed` | `Typography Typography` | Whole value object — typography options are chosen together. |
 | `site.navigation-changed` | `IReadOnlyList<NavigationItem> Items` | Full list; nav is small and reordered as a unit. |
-| `site.reviewer-set` | `string? Name, string? Email` | The public-relations reviewer. Naming one changes what publishing MEANS on the site: posts go through them (§3a). Null clears the role. Naming someone grants no **site** access; it grants a post-scoped reviewer's pass (read, date, approve/send back) on posts that have been submitted to them. Make them a collaborator to let them edit. |
+| `site.reviewer-set` | `string? Name, string? Email` | The public-relations reviewer. Naming one changes what publishing MEANS on the site: posts go through them (§3a). Null clears the role. Naming someone grants no **site** access; it grants a post-scoped reviewer's pass (read, date, approve/send back) on posts that have been submitted to them. Make them a collaborator to let them edit. Names ONE person and replaces every reviewer the site had. |
+| `site.reviewer-added` | `string? Name, string Email` | A further reviewer beside the ones already named (2026-11-21). Every reviewer is mailed when a post is submitted, gets the same pass, and any one of them may approve, send back or sign; a signed article prints the name of the reviewer whose login signed. Invariant: not already a reviewer; at most 20. |
+| `site.reviewer-removed` | `string Email` | One reviewer taken off; the others keep reviewing. Removing the last one makes posts publish without review again. |
 
 `Site.Version` (stream version) doubles as the **chrome version** used by the publish
 manifest for staleness (nav or theme change ⇒ all published pages stale).
