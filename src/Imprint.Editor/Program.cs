@@ -98,6 +98,12 @@ builder.Services.AddSingleton<ILinkedInUpdatePoster>(provider => new LinkedInUpd
     provider.GetRequiredService<ILogger<LinkedInUpdateClient>>(),
     page: provider.GetRequiredService<LinkedInPageConnection>()));
 builder.Services.AddHostedService<DueLinkedInUpdatePoster>();
+// The comments on a page's posts, read live through the same page connection, and a reply to one as the page (the MCP
+// tools list_linkedin_comments and reply_to_linkedin_comment). Nothing about them is stored.
+builder.Services.AddSingleton(provider => new LinkedInPageComments(
+    provider.GetRequiredService<IHttpClientFactory>().CreateClient("linkedin"),
+    provider.GetRequiredService<LinkedInPageConnection>(),
+    provider.GetRequiredService<ILogger<LinkedInPageComments>>()));
 builder.Services.AddHostedService<ReviewMailer>();
 builder.Services.AddImprintPublishing(new PublishingOptions
 {

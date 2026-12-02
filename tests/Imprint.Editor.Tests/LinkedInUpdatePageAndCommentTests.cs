@@ -274,9 +274,10 @@ public sealed class LinkedInUpdatePageAndCommentTests : IDisposable
     }
 
     [Fact]
-    public void The_page_app_asks_for_posting_and_commenting_as_the_page_and_the_member_app_is_unchanged()
+    public void The_page_app_asks_for_posting_commenting_and_reading_as_the_page_and_the_member_app_is_unchanged()
     {
-        Assert.Contains("scope=w_organization_social%20w_organization_social_feed", LinkedInOAuth.AuthorizeUrl(PageApp, "s"), StringComparison.Ordinal);
+        Assert.Contains("scope=w_organization_social%20w_organization_social_feed%20r_organization_social%20r_organization_social_feed&",
+            LinkedInOAuth.AuthorizeUrl(PageApp, "s") + "&", StringComparison.Ordinal);
         Assert.Contains("scope=openid%20profile%20w_member_social&", LinkedInOAuth.AuthorizeUrl(MemberApp, "s") + "&", StringComparison.Ordinal);
     }
 }

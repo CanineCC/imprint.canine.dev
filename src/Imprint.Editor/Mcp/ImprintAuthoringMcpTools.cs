@@ -1233,6 +1233,101 @@ public sealed class ImprintAuthoringMcpTools
         };
     }
 
+    [McpServerTool(Name = "list_linkedin_comments")]
+    [Description("The comments on a page's LinkedIn posts, read live from LinkedIn as the page (nothing is stored). Covers the page's newest posts and every post this site sent as that page sender, newest first, each with its URN, when it went out and its first line. Under each post come its comments, oldest first: the comment's URN, who wrote it (their URN, and their name, headline and profile address where LinkedIn gives them), whether it is the page's own, when, the text, whether the page has replied, and the replies under it in the same form. Notes say what LinkedIn would not give. Reading needs the page connection to carry LinkedIn's read permission: when LinkedIn refuses, a page admin connects the page again in the editor (site settings, LinkedIn). Answer a comment with reply_to_linkedin_comment.")]
+    public static async Task<object> ListLinkedInComments(
+        [Description("The site id.")] string siteId,
+        [Description("The page sender's key, e.g. 'canine' (a sender whose author is urn:li:organization:{id}).")] string sender,
+        SiteOverview sites, Imprint.Authoring.Projections.LinkedInUpdateList updates, Imprint.Editor.LinkedIn.LinkedInPageComments comments,
+        [Description("How many of the page's newest posts to read, 1 to 50 (default 10). The posts this site sent as the sender are read as well.")] int? posts = null,
+        CancellationToken ct = default)
+    {
+        if (!TrySiteId(siteId, out var sid)) return Fail("invalid siteId");
+        if (sites.Get(sid) is not { } site) return Fail("unknown site");
+        if (PageSender(site, sender) is not { } page) return Fail($"'{sender}' is not one of this site's page senders (get_site lists them)");
+        var newest = posts ?? 10;
+        if (newest is < 1 or > 50) return Fail("posts is 1 to 50");
+        var sent = updates.ForSite(sid)
+            .Where(u => string.Equals(u.Sender, page.Key, StringComparison.OrdinalIgnoreCase)
+                && u.State == Imprint.Authoring.Domain.LinkedIn.LinkedInUpdateState.Posted && u.Urn is { Length: > 0 })
+            .OrderByDescending(u => u.PostedAt ?? u.PublishAt)
+            .Select(u => new Imprint.Editor.LinkedIn.LinkedInKnownPost(u.Urn!, u.PostedAt ?? u.PublishAt, u.Text.Split('\n')[0]))
+            .ToList();
+        var read = await comments.ReadAsync(page.OrganizationUrn, page.Name, sent, newest, ct);
+        if (!read.Ok) return new { ok = false, error = read.Reason, notes = read.Notes };
+        return new
+        {
+            ok = true,
+            sender = page.Key,
+            page = page.OrganizationUrn,
+            notes = read.Notes,
+            posts = read.Posts.Select(p => new
+            {
+                urn = p.Urn,
+                createdAt = p.CreatedAt,
+                firstLine = p.FirstLine,
+                problem = p.Problem,
+                comments = p.Comments.Select(c => new
+                {
+                    urn = c.Urn,
+                    author = WriterView(c.Author),
+                    byPage = c.ByPage,
+                    createdAt = c.CreatedAt,
+                    text = c.Text,
+                    pageReplied = c.Replies.Any(r => r.ByPage),
+                    replies = c.Replies.Select(r => new
+                    {
+                        urn = r.Urn, author = WriterView(r.Author), byPage = r.ByPage, createdAt = r.CreatedAt, text = r.Text,
+                    }).ToList(),
+                }).ToList(),
+            }).ToList(),
+        };
+    }
+
+    [McpServerTool(Name = "reply_to_linkedin_comment")]
+    [Description("Reply to a comment on one of a page's LinkedIn posts, as the page. The reply goes out at once (nothing is scheduled) and cannot be taken back here. Take the post's URN and the comment's URN from list_linkedin_comments. The comment must be a top-level one: LinkedIn has one level of replies, so to answer a reply, reply to the comment it sits under. Plain text, 1 to 1,250 characters. Returns the reply's URN; list_linkedin_comments then shows the reply under the comment as the page's.")]
+    public static async Task<object> ReplyToLinkedInComment(
+        [Description("The site id.")] string siteId,
+        [Description("The page sender's key, e.g. 'canine'.")] string sender,
+        [Description("The post's URN (urn:li:share:… or urn:li:ugcPost:…), as list_linkedin_comments gives it.")] string postUrn,
+        [Description("The top-level comment's URN (urn:li:comment:(…)), as list_linkedin_comments gives it.")] string commentUrn,
+        [Description("The reply: plain text, 1 to 1,250 characters.")] string text,
+        SiteOverview sites, Imprint.Editor.LinkedIn.LinkedInPageComments comments, CancellationToken ct = default)
+    {
+        if (!TrySiteId(siteId, out var sid)) return Fail("invalid siteId");
+        if (sites.Get(sid) is not { } site) return Fail("unknown site");
+        if (PageSender(site, sender) is not { } page) return Fail($"'{sender}' is not one of this site's page senders (get_site lists them)");
+        var post = postUrn?.Trim() ?? "";
+        if (!post.StartsWith("urn:li:share:", StringComparison.Ordinal) && !post.StartsWith("urn:li:ugcPost:", StringComparison.Ordinal))
+            return Fail("postUrn is a post's URN (urn:li:share:… or urn:li:ugcPost:…)");
+        var comment = commentUrn?.Trim() ?? "";
+        if (!comment.StartsWith("urn:li:comment:(", StringComparison.Ordinal) || !comment.EndsWith(')'))
+            return Fail("commentUrn is a comment's URN (urn:li:comment:(…))");
+        var reply = text?.Trim() ?? "";
+        if (reply.Length is 0 or > Imprint.Editor.LinkedIn.LinkedInPageComments.MaxReplyLength)
+            return Fail($"a reply is 1 to {Imprint.Editor.LinkedIn.LinkedInPageComments.MaxReplyLength} characters; this one has {reply.Length}");
+
+        var result = await comments.ReplyAsync(page.OrganizationUrn, post, comment, reply, ct);
+        return result.Status switch
+        {
+            Imprint.Authoring.Features.LinkedIn.LinkedInSendStatus.Posted => new { ok = true, state = "Posted", replyUrn = result.Urn },
+            Imprint.Authoring.Features.LinkedIn.LinkedInSendStatus.Unknown => (object)new
+            {
+                ok = false, state = "Unknown",
+                error = $"LinkedIn's answer does not say whether the reply went out ({result.Reason}); read the comments with list_linkedin_comments before replying again.",
+            },
+            _ => new { ok = false, state = "Refused", error = result.Reason, retryable = result.Retryable },
+        };
+    }
+
+    // A sender of the site's that posts as a page (urn:li:organization:), by its key.
+    private static LinkedInSender? PageSender(Site site, string? key) =>
+        site.LinkedInSenders.FirstOrDefault(s => string.Equals(s.Key, key?.Trim(), StringComparison.OrdinalIgnoreCase)
+            && s.OrganizationUrn.StartsWith("urn:li:organization:", StringComparison.Ordinal));
+
+    private static object WriterView(Imprint.Editor.LinkedIn.LinkedInCommentAuthor author) =>
+        new { urn = author.Urn, name = author.Name, headline = author.Headline, profile = author.Profile };
+
     [McpServerTool(Name = "classify_post")]
     [Description("Set what kind of article a post is (essay, guide, whitepaper, documentation) and which products it is about (any of canine, assert, assure, assay, cca, cai; may be empty). The resource center's template and index follow the kind. Changing it on an approved post withdraws the approval, as an edit does.")]
     public static async Task<object> ClassifyPost(
