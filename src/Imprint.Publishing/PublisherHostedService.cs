@@ -157,7 +157,10 @@ public sealed class PublisherHostedService(
     /// </summary>
     private List<PublishTarget> ResolveTargets()
     {
-        var sites = siteOverview.All;
+        // Active, never All: an archived site is retired and "nothing of it can be published until it is restored"
+        // (SiteArchived). Publishing it anyway re-fetched every live widget it carries on every pass, for output no
+        // address serves (the retired Watchdog and Canine Blog sites, 2026-12-06).
+        var sites = siteOverview.Active;
         var currentId = siteOverview.Current?.Id;
         var targets = new List<PublishTarget>(sites.Count);
         foreach (var site in sites)

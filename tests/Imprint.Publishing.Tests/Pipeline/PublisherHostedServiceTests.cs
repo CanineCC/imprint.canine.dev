@@ -67,6 +67,46 @@ public sealed class PublisherHostedServiceTests
         }
     }
 
+    // An archived site is retired: "nothing of it can be published until it is restored" (SiteArchived). The auto-sync
+    // kept republishing archived sites anyway, and with them every live widget they carry: on 2026-12-06 the retired
+    // Watchdog and Canine Blog sites had the publisher fetch app.watchdog.canine.dev (a permanent redirect) about 120
+    // times an hour, for output no address serves. The archived site is created FIRST so that, were it a target, the
+    // same pass would write it before the live site the test waits for.
+    [Fact]
+    public async Task Auto_sync_never_publishes_an_archived_site()
+    {
+        await using var host = new PublishingTestHost();
+        var retired = await host.CreateSite("Retired");
+        var retiredHome = await host.CreatePage(retired, "home", "Home");
+        await host.SetNavigation(retired, retiredHome);
+        await host.Publish(retiredHome);
+        var retiredFolder = Path.Combine(host.Root, "retired-env");
+        await host.SetEnvironments(retired, ("Production", retiredFolder));
+        await host.ArchiveSite(retired);
+
+        var live = await host.CreateSite("Live");
+        var liveHome = await host.CreatePage(live, "home", "Home");
+        await host.SetNavigation(live, liveHome);
+        await host.Publish(liveHome);
+        var liveFolder = Path.Combine(host.Root, "live-env");
+        await host.SetEnvironments(live, ("Production", liveFolder));
+
+        var service = host.Services.GetServices<IHostedService>().OfType<PublisherHostedService>().Single();
+        await service.StartAsync(CancellationToken.None);
+        try
+        {
+            await WaitFor(
+                () => File.Exists(Path.Combine(liveFolder, "index.html")) && File.Exists(Path.Combine(liveFolder, "robots.txt")),
+                "auto-sync publish of the live site");
+
+            Assert.Empty(PublishingTestHost.FilesUnder(retiredFolder));
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+    }
+
     // The budget is generous on purpose. This waits on a DEBOUNCED background publish, so
     // the wall-clock it needs depends on how loaded the machine is, not on whether the code
     // is correct — and at the old 10s it failed intermittently when the full solution ran

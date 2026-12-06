@@ -143,6 +143,13 @@ internal sealed class PublishingTestHost : IAsyncDisposable
         return id;
     }
 
+    public async Task ArchiveSite(SiteId siteId)
+    {
+        var site = await Store.Load<Site>(siteId.Stream);
+        site.Archive();
+        await Commit(site);
+    }
+
     public async Task AddLocale(SiteId siteId, string locale)
     {
         var site = await Store.Load<Site>(siteId.Stream);
