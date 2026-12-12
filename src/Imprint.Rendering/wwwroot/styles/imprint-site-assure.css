@@ -10,45 +10,70 @@
   font-display: swap;
 }
 
-/* ── ASSURE: the metallic look (owner, 2026-10-26) ─────────────────────────────
-   The one site that departs from the token-only rule at the top of this sheet: Assure's brand
-   (brand document 5.3 and kit v0.3) adds what nine colour tokens cannot say — a graphite top that
-   stays dark in both themes, orange metal on buttons and step numbers, and its own faces. Every
-   rule is scoped to .ip-site-assure, so no other site changes; the accent itself still comes from
-   the site's theme tokens.
+/* ── ASSURE: THE ORANGE LOOK (owner, 2026-12-12) ───────────────────────────────
+   "Assure's colour is the orange." The top of every page, one statement band and the last call are
+   solid Assure orange in both themes; the sections between them are paper with ink, set like a
+   report: a rule, the section's name in the margin, and a form taken from what the section holds.
+   Nothing is boxed, so the one framed thing on the page is the example result. It replaced the
+   graphite top with orange details (owner, 2026-10-26), which another site's first screen matched.
+   Every rule is scoped to .ip-site-assure, so no other site changes; the accent itself still comes
+   from the site's theme tokens. No words change: the sheet only places and paints what the pages hold.
    ★ QUIET METAL ON BUTTONS (owner, 2026-10-28; brand document 5.3). A short run with no shine on its
-   top half, a faint light line along the top edge and a small, close shadow: the full sweep with its
-   shine read as a 2008 glossy button. Its lightest point, #c8460e, still carries white lettering at
-   4.8:1, so the letters can sit anywhere on the button. The logo's check keeps the full metal run. */
+   top half, a faint light line along the top edge and a small, close shadow. Its lightest point,
+   #c8460e, still carries white lettering at 4.8:1. On an orange field the button is silver with ink
+   lettering instead, because orange metal cannot stand on orange. */
 .ip-site-assure {
   --font-display: "Figtree", system-ui, sans-serif;
   --font-ui: "Figtree", system-ui, "Segoe UI", Roboto, sans-serif;
-  /* Labels in the kit's JetBrains Mono (brand document 5.4); the shared stack fell to each device's own code face. */
+  /* Machine text in the kit's JetBrains Mono (brand document 5.4): the example's project name, code and tables. */
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
   --metal: linear-gradient(135deg, #c8460e 0%, #c2410c 40%, #9a330a 100%);
   --metal-fill: linear-gradient(135deg, #f59a5c 0%, #c2410c 50%, #7a2508 100%);
-  --graphite: linear-gradient(165deg, #2a2d36 0%, #17181d 45%, #0d0e11 100%);
+  --silver: linear-gradient(180deg, #ffffff 0%, #e3e6eb 100%);
+  --orange: #c2410c;
+  /* Ink on orange reads 3.4:1, so it is used for large headings only; running text on orange is white (5.2:1). */
+  --on-orange: #16171c;
+  --rule: light-dark(#c9ccd4, #3a3d46);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .ip-site-assure { --metal-fill: linear-gradient(135deg, #ffc39a 0%, #fb923c 50%, #d9661f 100%); }
 }
 :root[data-theme="dark"] .ip-site-assure { --metal-fill: linear-gradient(135deg, #ffc39a 0%, #fb923c 50%, #d9661f 100%); }
 .ip-site-assure :is(h1, h2) { font-weight: 800; }
-.ip-site-assure .ip-ap-hero h1 { letter-spacing: -0.025em; }
 
-/* The graphite top: the header and the hero, dark in both themes. color-scheme flips the
-   light-dark() tokens inside them, so their text takes the dark-theme ink. */
-.ip-site-assure .ip-site-header { background: #1d1f26; border-bottom-color: rgb(255 255 255 / 0.08); color-scheme: dark; }
-/* The footer closes the page on graphite, as the header opens it (owner, 2026-11-01): the deepest tone of the
-   graphite run, the dark theme's ink, and the logo's lifted metal through light-dark(). */
-.ip-site-assure .ip-site-footer { background: #0d0e11; color-scheme: dark; color: var(--ink); border-top: 0; --muted: #a9acb8; }
-.ip-site-assure .ip-ap-hero { background: var(--graphite); color-scheme: dark; }
-.ip-site-assure .ip-ap-hero .ip-kicker > p > strong {
-  font: 600 14px / 1.3 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--heading);
-  padding: 6px 14px; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 999px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.10), rgb(255 255 255 / 0.02));
-  text-wrap: balance; /* on a phone the pill left "AI" alone on its second line */
+/* The orange fields: the header, the top band, a statement band (a section that holds only its heading
+   and one text) and the last call. They are orange in both themes; color-scheme pins the light-dark()
+   tokens inside them, and the quiet text and hairlines turn white. */
+.ip-site-assure :is(.ip-site-header, .ip-ap-hero, .ip-ap-cta),
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) {
+  background: var(--orange); color-scheme: light; color: #ffffff;
+  --muted: #ffffff; --hairline: rgb(255 255 255 / 0.4);
 }
+.ip-site-assure .ip-site-header { border-bottom-color: transparent; backdrop-filter: none; }
+/* The footer closes the page on graphite (owner, 2026-11-01): the dark theme's ink, and the logo's lifted metal. */
+.ip-site-assure .ip-site-footer { background: #0d0e11; color-scheme: dark; color: var(--ink); border-top: 0; margin-top: 0; --muted: #a9acb8; }
+.ip-site-assure .ip-section + .ip-section { border-top: 0; }
+/* The footer's column names in the same plain words as a section's name. */
+.ip-site-assure .ip-footer-h { font: 700 14px / 1.3 var(--font-ui); letter-spacing: 0; text-transform: none; }
+
+/* The header on orange: white lettering, the chosen language on a white disc, round controls with a white line. */
+.ip-site-assure .ip-site-header .ip-brand { color: #ffffff; }
+@media (min-width: 1081px) {
+  .ip-site-assure .ip-site-header .ip-nav > ul > li > a { color: #ffffff; font-weight: 600; }
+  .ip-site-assure .ip-site-header .ip-nav > ul > li > a:hover { color: #ffffff; text-decoration: underline; text-underline-offset: 0.25em; }
+}
+/* The phone menu opens as a paper sheet under the orange header, so its links are ink, not the header's white. */
+@media (max-width: 1080px) {
+  .ip-site-assure .ip-nav-open .ip-nav { --muted: #5b5e6b; }
+  .ip-site-assure .ip-nav-open .ip-nav > ul > li:not(.ip-nav-cta-item) > a { color: var(--on-orange); font-weight: 600; }
+}
+.ip-site-assure .ip-lang a { color: #ffffff; }
+.ip-site-assure .ip-lang a:hover { color: #ffffff; background: rgb(255 255 255 / 0.16); }
+.ip-site-assure .ip-lang a[aria-current="true"] { color: var(--on-orange); background: #ffffff; }
+.ip-site-assure .ip-header-actions [data-theme-toggle],
+.ip-site-assure .ip-nav-burger { color: #ffffff; border-color: rgb(255 255 255 / 0.7); }
+.ip-site-assure .ip-header-actions [data-theme-toggle]:hover,
+.ip-site-assure .ip-nav-burger:hover { color: #ffffff; background: rgb(255 255 255 / 0.16); }
 
 /* The drawn logo carries the name, so the typed name the chrome adds after it is clipped out of
    sight in a zero-width column. It stays in the page for screen readers (the logo is aria-hidden). */
@@ -61,82 +86,263 @@
   background: var(--metal); border-color: transparent; color: #ffffff; border-radius: 999px;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(18 19 24 / 0.25);
 }
-.ip-site-assure :is(.ip-site-header, .ip-ap-hero) :is(.ip-btn-primary, .ip-header-cta) {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 3px rgb(0 0 0 / 0.5);
+.ip-site-assure :is(.ip-site-header, .ip-ap-hero, .ip-ap-cta) :is(.ip-btn-primary, .ip-header-cta),
+.ip-site-assure :is(.ip-site-header, .ip-ap-hero, .ip-ap-cta) :is(.ip-btn-primary, .ip-header-cta):hover {
+  background: var(--silver); color: var(--on-orange);
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgb(0 0 0 / 0.22);
 }
 .ip-site-assure .ip-btn-secondary { border-radius: 999px; }
 /* Button lettering a step up from the shared 14px (12px on the narrow header), so the label fills
    the button rather than floating in its padding. */
-.ip-site-assure .ip-header-cta { font-size: 15px; padding: 10px 18px; }
-.ip-site-assure .ip-btn { font-size: 16px; padding: 12px 24px; }
+.ip-site-assure .ip-header-cta { font-size: 15px; padding: 10px 20px; }
+.ip-site-assure .ip-btn { font-size: 17px; padding: 15px 30px; }
 
-/* Section cards: silver, soft shadow on light, a line on dark; their text at 15px, not 13px. */
-.ip-site-assure :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid > .ip-stack {
-  background: linear-gradient(180deg, light-dark(#ffffff, #1f2026) 0%, light-dark(#f7f8fa, #1a1b20) 100%);
-  border-color: light-dark(#dfe1e7, #2e3038); border-radius: 24px;
-  box-shadow: 0 1px 2px light-dark(rgb(18 19 24 / 0.06), transparent), 0 12px 32px light-dark(rgb(18 19 24 / 0.06), transparent);
+/* A section's name: plain words in the text face. On paper they are orange; on orange they are white, because
+   ink on orange (3.4:1) is kept for large headings. */
+.ip-site-assure .ip-prose.ip-kicker > p > strong {
+  font: 700 1rem / 1.3 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--accent-ink);
 }
-.ip-site-assure :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid .ip-prose { font-size: 0.9375rem; }
-/* The step titles keep a step above their text, as the feature cards' do. */
-.ip-site-assure .ip-ap-steps .ip-grid h3 { font-size: 1.2rem; }
-.ip-site-assure .ip-ap-steps .ip-grid > .ip-stack::before {
-  background: var(--metal); color: #ffffff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
-}
-/* "Three months in": the six points beside the example card end level with it (owner, 1 November
-   2026). Their text is 15px, the card's own line size, and their headings 18px, a step above it. The
-   child combinators keep the card's own heading (your-project) out of it. */
-.ip-site-assure .ip-ap-feature-grid .ip-columns > .ip-stack > .ip-stack > h3 {
-  font-size: 1.125rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25;
-}
-.ip-site-assure .ip-ap-feature-grid .ip-columns > .ip-stack > .ip-stack > .ip-prose { font-size: 0.9375rem; }
+.ip-site-assure :is(.ip-ap-hero, .ip-ap-cta) .ip-prose.ip-kicker > p > strong,
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) .ip-prose.ip-kicker > p > strong { color: #ffffff; }
 
-/* One band, one screen (owner, 1 November 2026): every marketing band below the top band is at least
-   the screen under the 62px header, with its content centred, and its space above and below follows
-   the screen's height. Short bands get air rather than bigger letters. The top band and the document
-   pages keep their own rules. */
-.ip-site-assure main .ip-section[class*="ip-ap-"]:not(.ip-ap-hero, .ip-ap-doc, .ip-ap-prose, .ip-ap-article) {
-  min-height: calc(100svh / var(--big, 1) - 62px); justify-content: center; padding-block: clamp(2.5rem, 6svh / var(--big, 1), 5rem);
+/* ── THE TOP BAND ──────────────────────────────────────────────────────────────
+   Left-aligned in both of the shared hero's layouts: the heading large, in ink with its payoff in white,
+   the text in white, then the button and the face row. With the example result in the band it stands on
+   the right at its full width. */
+.ip-site-assure .ip-ap-hero { padding-block: 2.75rem 3rem; }
+.ip-site-assure .ip-ap-hero > .ip-stack { align-items: flex-start !important; text-align: left !important; }
+.ip-site-assure .ip-ap-hero > .ip-stack > :is(h1, h2, .ip-prose) { margin-inline: 0 !important; }
+.ip-site-assure .ip-ap-hero h1 {
+  font-size: clamp(2.75rem, 1.1rem + 4.6vw, 5.125rem); line-height: 0.98; letter-spacing: -0.025em;
+  max-width: 9.4em !important; color: var(--on-orange);
 }
-.ip-site-assure .ip-ap-steps .ip-grid > .ip-stack { justify-content: flex-start; }
-.ip-site-assure main .ip-section:not(.ip-ap-hero) > .ip-stack > .ip-prose.ip-prose-secondary { font-size: 1rem; }
-/* "Three months in" on wider screens (owner, 1 November 2026): the example card at full size on the
-   left; on the right the label and heading, then the six points flowing down two balanced columns,
-   so the text ends above the card's foot and the band fits one 1440 x 900 screen. The columns
-   block becomes part of the band's own grid. The label and heading leave the shared centring,
-   whose selector outweighs this one, hence the !important. */
+.ip-site-assure .ip-ap-hero > .ip-stack > .ip-prose:not(.ip-kicker) {
+  color: #ffffff !important; font-size: 1.3125rem; line-height: 1.45; max-width: 34rem; text-align: left;
+}
+@media (min-width: 901px) {
+  .ip-site-assure .ip-ap-hero > .ip-stack:has(> .ip-widget:not(contact-form)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 29.25rem); column-gap: 4.5rem;
+  }
+  .ip-site-assure .ip-ap-hero > .ip-stack:has(> .ip-widget:not(contact-form)) > h1 { margin-top: 2.25rem; }
+  .ip-site-assure .ip-ap-hero > .ip-stack > .ip-widget:not(contact-form) { justify-self: stretch; }
+}
+@media (max-width: 900px) {
+  .ip-site-assure .ip-ap-hero > .ip-stack > .ip-widget:not(contact-form) { margin-top: 2rem; }
+}
+
+/* The face row under the hero's button (owner, 2026-11-01): six small round photos of the people Assure is for,
+   overlapping a little, and one line naming them beside the row. Keyed on its shape (a stack holding a stack
+   of images), so a hero without it is untouched. */
+.ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack:has(> .ip-stack > .ip-img) {
+  flex-direction: row; align-items: center; gap: 18px; margin-top: 1.5rem;
+}
+.ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack > .ip-stack:has(> .ip-img) { flex: none; flex-direction: row; gap: 0; padding-left: 12px; }
+.ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack > .ip-stack > .ip-img {
+  width: 52px; height: 52px; margin: 0 0 0 -12px; aspect-ratio: 1; object-fit: cover; object-position: 50% 30%;
+  border-radius: 50%; border: 2.5px solid var(--orange);
+}
+.ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack:has(> .ip-stack > .ip-img) > .ip-prose {
+  margin: 0; max-width: 19rem; font-size: 15px; line-height: 1.4; color: #ffffff; text-align: left;
+}
+@media (max-width: 640px) {
+  .ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack:has(> .ip-stack > .ip-img) { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack > .ip-stack > .ip-img { width: 44px; height: 44px; }
+  .ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack:has(> .ip-stack > .ip-img) > .ip-prose { max-width: none; }
+}
+
+/* The top band (owner, 1 November 2026): the header and the hero together fill the first screen, so the next
+   band starts just below the fold. svh is the height with a phone's browser bars showing, so the band never
+   hides under them; the floor keeps a short window from squeezing the copy, the cap keeps a tall screen from
+   floating a short hero in a sea of colour. */
+.ip-site-assure main > .ip-page > .ip-ap-hero:first-child {
+  min-height: clamp(30rem, calc(100svh / var(--big, 1) - 62px), var(--big-cap, 64rem)); justify-content: center;
+}
+
+/* ── THE EXAMPLE RESULT ────────────────────────────────────────────────────────
+   The brand's order (brand document: what leads): the work done first, large, with its bar and the
+   recent fixes, then the score, its scale, the trend and the areas, then the scan facts. The card draws
+   its parts in a column, so the order is set here and its words and reading order stay the card's own. */
+.ip-site-assure assure-progress-card .ip-survey {
+  border-radius: 22px; padding: 1.75rem 1.875rem 1.5rem; color: var(--ink);
+  --muted: light-dark(#5b5e6b, #a9acb8); --hairline: light-dark(#dee2e6, #2c3340);
+}
+.ip-site-assure .ip-ap-hero assure-progress-card .ip-survey { border-color: transparent; box-shadow: 0 22px 50px rgb(0 0 0 / 0.22); }
+.ip-site-assure assure-progress-card .assure-block { order: 1; margin: 0.6rem 0 0; padding-top: 0; border-top: 0; }
+.ip-site-assure assure-progress-card .ip-cai { order: 2; margin-top: 0.75rem; padding-top: 0.9rem; border-top: 1px solid var(--hairline); }
+.ip-site-assure assure-progress-card .ip-cai-ladder { order: 3; }
+.ip-site-assure assure-progress-card .ip-cai-spark { order: 4; }
+.ip-site-assure assure-progress-card .ip-trend { order: 5; }
+.ip-site-assure assure-progress-card .ip-lens-table { order: 6; }
+.ip-site-assure assure-progress-card .ip-fact-table { order: 7; }
+.ip-site-assure assure-progress-card .assure-work-head { font-size: 1rem; margin-bottom: 0.7rem; }
+.ip-site-assure assure-progress-card .assure-work-head strong {
+  display: block; font: 800 3.125rem / 1 var(--font-display); letter-spacing: -0.03em; margin-bottom: 0.4rem;
+}
+.ip-site-assure assure-progress-card .assure-block > .ip-lens-bar { height: 12px; }
+
+/* ── THE PAPER SECTIONS ────────────────────────────────────────────────────────
+   Each opens with an ink rule. From 900px the section's name stands in the margin beside the heading and
+   everything else runs in one column to its right, so no section starts with a centred label, heading
+   and grey line. Ledes are ink at reading size. */
+.ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) { padding-block: 0 clamp(3.5rem, 2rem + 4vw, 6.25rem); }
+.ip-site-assure main :is(.ip-ap-hero, .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns))) + .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) {
+  padding-top: clamp(3.5rem, 2rem + 4.5vw, 6.875rem);
+}
+.ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) > .ip-stack {
+  align-items: stretch !important; gap: 0; border-top: 2px solid var(--ink); padding-top: 1.625rem;
+}
+.ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) > .ip-stack > .ip-kicker {
+  text-align: left !important; margin: 0 0 0.75rem !important;
+}
+.ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) > .ip-stack > h2 {
+  text-align: left !important; align-self: start !important; margin: 0 !important; max-width: 19em !important;
+  font-size: clamp(1.9rem, 1.2rem + 2.2vw, 2.875rem); line-height: 1.04; letter-spacing: -0.015em;
+}
+.ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) > .ip-stack > .ip-prose:not(.ip-kicker) {
+  text-align: left !important; margin: 1.5rem 0 0 !important; max-width: 47.5rem !important;
+  color: var(--ink); font-size: 1.25rem !important; line-height: 1.5 !important;
+}
+.ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) > .ip-stack > :is(.ip-grid, .ip-columns) { margin-top: 3rem !important; }
 @media (min-width: 900px) {
-  .ip-site-assure .ip-ap-feature-grid:has(.ip-columns .ip-widget) > .ip-stack {
-    display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); grid-template-rows: auto auto 1fr;
-    column-gap: 2.5rem; row-gap: 0.75rem; align-items: start;
+  .ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) > .ip-stack {
+    display: grid; grid-template-columns: 16.875rem minmax(0, 1fr); column-gap: 2.5rem; row-gap: 0; align-items: start !important;
   }
-  .ip-site-assure .ip-ap-feature-grid:has(.ip-columns .ip-widget) .ip-columns { display: contents; }
-  .ip-site-assure .ip-ap-feature-grid:has(.ip-columns .ip-widget) .ip-columns > .ip-stack:first-child {
-    grid-column: 1; grid-row: 1 / span 3; align-self: center;
+  .ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) > .ip-stack > .ip-kicker {
+    grid-column: 1; grid-row: 1; margin: 0 !important; padding-top: 0.6rem;
   }
-  .ip-site-assure .ip-ap-feature-grid:has(.ip-columns .ip-widget) > .ip-stack > .ip-kicker {
-    grid-column: 2; grid-row: 1; justify-self: start; text-align: left !important; margin: 0 !important;
+  .ip-site-assure main .ip-section:is(.ip-ap-feature-grid, .ip-ap-steps):has(.ip-grid, .ip-columns) > .ip-stack > :not(.ip-kicker) { grid-column: 2; }
+}
+
+/* The items of a section: no boxes. A hairline above each, the title in the heavy face, the text in ink. */
+.ip-site-assure :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid > .ip-stack {
+  background: none; border: 0; border-top: 1px solid var(--rule); border-radius: 0; box-shadow: none; padding: 1.125rem 0 0;
+}
+.ip-site-assure :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid h3 { font-size: 1.25rem; font-weight: 800; line-height: 1.22; letter-spacing: -0.01em; }
+.ip-site-assure :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid .ip-prose { font-size: 1rem; line-height: 1.55; color: var(--ink); }
+
+@media (min-width: 900px) {
+  /* Seven items or more read as a list: one item to a line, its title on the left and its text on the
+     right, and the section's heading a step larger, because this many points are the section's weight. */
+  .ip-site-assure .ip-ap-feature-grid:has(.ip-grid > :nth-child(7)) > .ip-stack > h2 {
+    font-size: clamp(2.1rem, 1.1rem + 3.2vw, 3.625rem); line-height: 1; letter-spacing: -0.022em; max-width: 15em !important;
   }
-  .ip-site-assure .ip-ap-feature-grid:has(.ip-columns .ip-widget) > .ip-stack > h2 {
-    grid-column: 2; grid-row: 2; text-align: left !important; margin: 0 !important; max-width: none !important;
+  .ip-site-assure .ip-ap-feature-grid .ip-grid:has(> :nth-child(7)) { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; }
+  .ip-site-assure .ip-ap-feature-grid .ip-grid:has(> :nth-child(7)) > .ip-stack {
+    display: grid !important; grid-template-columns: 18.125rem minmax(0, 1fr) !important; grid-template-rows: auto !important;
+    grid-row: auto !important; column-gap: 2.5rem; padding: 1.375rem 0 1.5rem;
   }
-  .ip-site-assure .ip-ap-feature-grid:has(.ip-columns .ip-widget) .ip-columns > .ip-stack:last-child {
-    grid-column: 2; grid-row: 3; margin-top: 1rem; display: block; column-count: 2; column-gap: 2rem;
+  .ip-site-assure .ip-ap-feature-grid .ip-grid:has(> :nth-child(7)) h3 { font-size: 1.4375rem; }
+  .ip-site-assure .ip-ap-feature-grid .ip-grid:has(> :nth-child(7)) .ip-prose { font-size: 1.0625rem; max-width: 33.75rem; }
+  /* Six items: two columns of three. */
+  .ip-site-assure .ip-ap-feature-grid .ip-grid:has(> :nth-child(6):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0 3.5rem !important; }
+  .ip-site-assure .ip-ap-feature-grid .ip-grid:has(> :nth-child(6):last-child) > .ip-stack { padding: 1.25rem 0 1.5rem; }
+  /* Four short items: one row. */
+  .ip-site-assure .ip-ap-feature-grid .ip-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 1.75rem !important; }
+  /* Three items: the heading and its text stand on the left and the three run down the right. */
+  .ip-site-assure main .ip-ap-feature-grid:has(.ip-grid > :nth-child(3):last-child) > .ip-stack {
+    grid-template-columns: 16.875rem minmax(0, 25rem) minmax(0, 1fr); grid-template-rows: auto 1fr;
   }
-  .ip-site-assure .ip-ap-feature-grid:has(.ip-columns .ip-widget) .ip-columns > .ip-stack:last-child > .ip-stack {
-    break-inside: avoid; margin-bottom: 1.125rem;
+  .ip-site-assure main .ip-ap-feature-grid:has(.ip-grid > :nth-child(3):last-child) > .ip-stack > h2 {
+    grid-column: 2; grid-row: 1; font-size: clamp(1.8rem, 1.2rem + 1.8vw, 2.5rem);
+  }
+  .ip-site-assure main .ip-ap-feature-grid:has(.ip-grid > :nth-child(3):last-child) > .ip-stack > .ip-prose:not(.ip-kicker) {
+    grid-column: 2; grid-row: 2; margin-top: 1.25rem !important; font-size: 1.125rem !important;
+  }
+  .ip-site-assure main .ip-ap-feature-grid:has(.ip-grid > :nth-child(3):last-child) > .ip-stack > .ip-grid {
+    grid-column: 3; grid-row: 1 / span 2; width: auto !important; margin: 0 0 0 1.5rem !important;
+    grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important;
+  }
+  .ip-site-assure main .ip-ap-feature-grid:has(.ip-grid > :nth-child(3):last-child) > .ip-stack > .ip-grid > .ip-stack { padding: 1.125rem 0 1.375rem; }
+  .ip-site-assure main .ip-ap-feature-grid:has(.ip-grid > :nth-child(3):last-child) > .ip-stack > .ip-grid > .ip-stack:first-child { border-top: 0; padding-top: 0.375rem; }
+}
+
+/* A section that sets its points in columns beside or after the example result ("Three months in"). The
+   points are unboxed like every other item. With the example in the top band they run three across;
+   while the example still stands in this section it keeps the left and the points run two across. */
+.ip-site-assure .ip-ap-feature-grid .ip-columns > .ip-stack:last-child > .ip-stack { border-top: 1px solid var(--rule); padding-top: 1.125rem; gap: 0.5rem; }
+.ip-site-assure .ip-ap-feature-grid .ip-columns > .ip-stack > .ip-stack > h3 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }
+.ip-site-assure .ip-ap-feature-grid .ip-columns > .ip-stack > .ip-stack > .ip-prose { font-size: 1rem; line-height: 1.55; color: var(--ink); }
+.ip-site-assure .ip-ap-feature-grid .ip-columns > .ip-stack:first-child:not(:last-child):not(:has(*)) { display: none; }
+@media (min-width: 900px) {
+  .ip-site-assure .ip-ap-feature-grid .ip-columns:not(:has(.ip-widget)) { display: block !important; }
+  .ip-site-assure .ip-ap-feature-grid .ip-columns:not(:has(.ip-widget)) > .ip-stack:last-child {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem 2.25rem;
+  }
+  .ip-site-assure main .ip-ap-feature-grid > .ip-stack > .ip-columns:has(.ip-widget) {
+    grid-column: 1 / -1 !important; display: grid !important; grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); gap: 3rem; align-items: start;
+  }
+  .ip-site-assure .ip-ap-feature-grid .ip-columns:has(.ip-widget) > .ip-stack:last-child {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 2.25rem;
   }
 }
+
+/* The steps: a line with a numbered stop for each, and each step as wide as it has to say. The numbers
+   are orange metal; the ring in the page's colour lifts each stop off the line. */
+.ip-site-assure .ip-ap-steps .ip-grid > .ip-stack { border-top: 0; padding: 0; gap: 0.5rem; }
+.ip-site-assure .ip-ap-steps .ip-grid > .ip-stack::before {
+  width: 40px; height: 40px; margin-bottom: 0.625rem; background: var(--metal); color: #ffffff;
+  font: 800 18px / 1 var(--font-display); box-shadow: 0 0 0 6px var(--bg);
+}
+@media (min-width: 900px) {
+  .ip-site-assure .ip-ap-steps .ip-grid { display: flex !important; align-items: flex-start; gap: 2.5rem !important; position: relative; }
+  .ip-site-assure .ip-ap-steps .ip-grid::before { content: ""; position: absolute; left: 0; right: 0; top: 19px; height: 2px; background: var(--ink); }
+  .ip-site-assure .ip-ap-steps .ip-grid > .ip-stack { display: block !important; position: relative; flex: 1 1 0; min-width: 0; }
+  .ip-site-assure .ip-ap-steps .ip-grid > .ip-stack::before { display: grid; margin-bottom: 1.125rem; }
+  .ip-site-assure .ip-ap-steps .ip-grid > .ip-stack > .ip-prose { margin-top: 0.5rem; }
+  .ip-site-assure .ip-ap-steps .ip-grid > .ip-stack:nth-child(1):nth-last-child(3) { flex: 0 0 17%; }
+  .ip-site-assure .ip-ap-steps .ip-grid > .ip-stack:nth-child(2):nth-last-child(2) { flex: 0 0 26%; }
+}
+
+/* ★ ONE PRICE AS THE HEADLINE (owner, 2026-11-05: "a very strong price, we must show it off"): the numeral
+   very large in the heavy face and the orange metal, on the left under the steps, its words beside it. */
+.ip-site-assure .ip-price-hero { align-items: flex-start; text-align: left; margin-block-start: 3.5rem; }
+.ip-site-assure .ip-price-hero .ip-price {
+  display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0.5rem 1.375rem; margin: 0;
+  font: 800 clamp(5.5rem, 3rem + 8vw, 9.375rem) / 0.8 var(--font-display); letter-spacing: -0.045em; color: var(--accent-ink);
+}
+.ip-site-assure .ip-price-hero .ip-price-unit {
+  display: block; margin: 0 0 0.25rem; max-width: 15.625rem;
+  font: 400 1.25rem / 1.35 var(--font-ui); letter-spacing: 0; color: var(--ink); -webkit-text-fill-color: var(--ink);
+}
+
+/* ── THE STATEMENT BAND AND THE LAST CALL ──────────────────────────────────────
+   On orange, left-aligned: the heading at poster size in ink with its payoff in white. The statement's
+   text stands to the right under it; the last call's text, button and signpost run down the left. */
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)),
+.ip-site-assure main .ip-ap-cta { padding-block: clamp(4rem, 2rem + 6vw, 7.5rem); }
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack,
+.ip-site-assure main .ip-ap-cta > .ip-stack { align-items: stretch !important; text-align: left !important; gap: 0; }
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack > .ip-kicker { text-align: left !important; margin: 0 0 1.375rem !important; }
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack > h2,
+.ip-site-assure main .ip-ap-cta > .ip-stack > h2 {
+  text-align: left !important; align-self: start !important; margin: 0 !important; color: var(--on-orange);
+  font-size: clamp(2.5rem, 1rem + 5vw, 5.25rem); line-height: 0.98; letter-spacing: -0.028em;
+}
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack > h2 { max-width: 13.2em !important; }
+.ip-site-assure main .ip-ap-cta > .ip-stack > h2 { max-width: 11em !important; }
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack > .ip-prose:not(.ip-kicker) {
+  text-align: left !important; margin: 3rem 0 0 auto !important; max-width: 37.5rem !important;
+  color: #ffffff; font-size: 1.25rem !important; line-height: 1.5 !important;
+}
+.ip-site-assure main .ip-ap-cta > .ip-stack > .ip-prose { text-align: left; margin-inline: 0; color: #ffffff; }
+.ip-site-assure main .ip-ap-cta > .ip-stack > .ip-prose:first-of-type { margin-top: 1.75rem; max-width: 35rem; font-size: 1.3125rem !important; line-height: 1.45 !important; color: #ffffff; }
+.ip-site-assure main .ip-ap-cta > .ip-stack > .ip-stack { margin-top: 2.125rem; }
+/* Paragraphs after the button row are signposts for other readers, not a second message. */
+.ip-site-assure .ip-ap-cta > .ip-stack > .ip-stack ~ .ip-prose { margin-top: 2.75rem; }
+.ip-site-assure .ip-ap-cta > .ip-stack > .ip-stack ~ .ip-prose,
+.ip-site-assure .ip-ap-cta > .ip-stack > .ip-stack ~ .ip-prose p { font-size: 1rem; line-height: 1.6; color: #ffffff; }
+.ip-site-assure .ip-ap-cta .ip-prose :is(a, strong) { color: #ffffff; }
+.ip-site-assure .ip-ap-cta .ip-prose a { text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* Touch targets: brand document 5.5 and the kit ask 44px for every control. The shared header
-   draws the theme switch and the menu button at 34px and the header button at 35px, and the
-   main buttons land at 43px. */
+   draws the theme switch and the menu button at 34px and the header button at 35px. */
 .ip-site-assure .ip-header-actions [data-theme-toggle],
 .ip-site-assure .ip-nav-burger { width: 44px; height: 44px; }
 .ip-site-assure .ip-header-cta { min-height: 44px; }
 .ip-site-assure .ip-btn { min-height: 46px; }
 
 /* Small text at the kit's sizes: "small" 15px for the menu, the footer links and the hero's closing
-   line, which carries the strongest reasons to click (free, shown in full, no card, read only).
+   line, which carries the strongest reasons to click (shown in full, no card, read only).
    Same selector as the shared demotion rule, so only that one line moves. */
 .ip-site-assure .ip-nav a,
 .ip-site-assure .ip-footer-group a,
@@ -144,35 +350,6 @@
 .ip-site-assure .ip-ap-hero > .ip-stack > .ip-prose:not(.ip-kicker) ~ .ip-prose:last-of-type:not(.ip-prose-secondary) {
   font-size: 15px; line-height: 1.5;
 }
-/* On a phone a solo hero centres its heading and button, so its paragraphs centre with them. */
-@media (max-width: 640px) {
-  .ip-site-assure .ip-ap-hero > .ip-stack:not(:has(> .ip-widget:not(contact-form))) > .ip-prose:not(.ip-kicker) { text-align: center; }
-}
-
-/* The face row under the hero's button (owner, 2026-11-01): six small round photos of the people Assure is for,
-   overlapping a little, and one quiet line naming them. Keyed on its shape (a stack holding a stack of images),
-   so a hero without it is untouched. */
-.ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack:has(> .ip-stack > .ip-img) { align-items: center; gap: 12px; margin-top: 12px; }
-.ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack > .ip-stack:has(> .ip-img) { flex-direction: row; gap: 0; padding-left: 12px; }
-.ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack > .ip-stack > .ip-img {
-  width: 54px; height: 54px; margin: 0 0 0 -12px; aspect-ratio: 1; object-fit: cover; object-position: 50% 30%;
-  border-radius: 50%; border: 2px solid #1c1e24;
-}
-.ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack:has(> .ip-stack > .ip-img) > .ip-prose {
-  margin: 0; max-width: none; font-size: 14px; color: var(--muted); text-align: center;
-}
-@media (max-width: 640px) {
-  .ip-site-assure .ip-ap-hero > .ip-stack > .ip-stack > .ip-stack > .ip-img { width: 46px; height: 46px; }
-}
-
-/* The last call: paragraphs after the button row are signposts for other readers, not a second
-   message, so they sit quietly under a line at the kit's small size. */
-.ip-site-assure .ip-ap-cta > .ip-stack > .ip-stack ~ .ip-prose {
-  border-top: 1px solid var(--hairline); padding-top: 1.25rem; margin-top: 0.75rem;
-}
-.ip-site-assure .ip-ap-cta > .ip-stack > .ip-stack ~ .ip-prose,
-.ip-site-assure .ip-ap-cta > .ip-stack > .ip-stack ~ .ip-prose p { font-size: 15px; line-height: 1.6; color: var(--muted); }
-.ip-site-assure .ip-ap-cta > .ip-stack > .ip-stack ~ .ip-prose strong { font-weight: 600; color: var(--heading); }
 
 /* The kit asks balanced wrapping for headlines, so a heading never leaves two or three words alone
    on its last line. */
@@ -206,40 +383,37 @@
 /* ★ TWO-TONE HEADINGS (owner, 2026-10-28): the part of a heading marked <em>…</em> (HeadingText) is drawn in
    the accent metal and the rest stays in text colour, so a long heading reads as a line and its payoff.
    The run is the brand metal, started one step darker on light grounds, where #f59a5c falls to 2.0:1. Its weakest
-   point, #d9661f, reads 3.35:1 on paper and 3.8:1 on the graphite top: AA for large text, which these are.
-   light-dark() follows each section's color-scheme, so a dark top gets the dark run in both themes. Print and
-   forced colours get plain text colour: they drop the clipped background and would leave the words with no ink. */
+   point, #d9661f, reads 3.35:1 on paper: AA for large text, which these are. The one price is drawn in the same
+   run. On an orange field the payoff is white on ink (owner, 2026-12-12). Print and forced colours get plain
+   text colour: they drop the clipped background and would leave the words with no ink. */
 .ip-site-assure .ip-h-accent { color: light-dark(#c2410c, #fb923c); }
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  .ip-site-assure .ip-h-accent {
+  .ip-site-assure .ip-h-accent,
+  .ip-site-assure .ip-price-hero .ip-price {
     background-image: linear-gradient(160deg, light-dark(#d9661f, #ffc39a) 0%, light-dark(#c2410c, #fb923c) 45%, light-dark(#7a2508, #d9661f) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
     -webkit-box-decoration-break: clone; box-decoration-break: clone;
   }
 }
+.ip-site-assure :is(.ip-ap-hero, .ip-ap-cta) .ip-h-accent,
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) .ip-h-accent { background-image: none; color: #ffffff; }
 @media print, (forced-colors: active) {
-  .ip-site-assure .ip-h-accent { background: none; color: inherit; }
+  .ip-site-assure .ip-h-accent,
+  .ip-site-assure .ip-price-hero .ip-price { background: none; color: inherit; }
 }
 
-/* ★ THE LOGO'S METAL (owner, 2026-10-28; brand document 5.6): the drawn check lifts on dark grounds and the graphite
-   top. The logo is inlined with the brand run on its stops; light-dark() follows the colour scheme of the place it
-   sits, so the header and footer pick the right run in both themes without a second file. */
+/* ★ THE LOGO'S METAL (owner, 2026-10-28; brand document 5.6): the drawn check lifts on dark grounds. The logo is
+   inlined with the brand run on its stops; light-dark() follows the colour scheme of the place it sits. On the
+   orange header the check is ink, because orange metal cannot stand on orange (owner, 2026-12-12). */
 .ip-site-assure .ip-brand-logo stop:nth-of-type(1) { stop-color: light-dark(#f59a5c, #ffc39a); }
 .ip-site-assure .ip-brand-logo stop:nth-of-type(2) { stop-color: light-dark(#c2410c, #fb923c); }
 .ip-site-assure .ip-brand-logo stop:nth-of-type(3) { stop-color: light-dark(#7a2508, #d9661f); }
-
-/* The top band (owner, 1 November 2026): the header and the hero together fill the first screen, so the next
-   band starts just below the fold. svh is the height with a phone's browser bars showing, so the band never
-   hides under them; the floor keeps a short window from squeezing the copy, the cap keeps a tall screen from
-   floating a short hero in a sea of colour. */
-.ip-site-assure main > .ip-page > .ip-ap-hero:first-child {
-  min-height: clamp(30rem, calc(100svh / var(--big, 1) - 62px), var(--big-cap, 64rem)); justify-content: center;
-}
+.ip-site-assure .ip-site-header .ip-brand-logo stop { stop-color: var(--on-orange); }
 
 /* Big screens (owner, 1 November 2026): on large monitors the whole page is shown a little larger, so the layout
    approved at laptop size keeps its proportions and fills the screen instead of sitting small in empty space.
    Laptops and smaller screens keep their sizes. The browser enlarges screen-height units along with the page, so
-   the full-height bands divide by --big to stay one screen tall, and the top band's cap lifts so it still fills. */
+   the top band divides by --big to stay one screen tall, and its cap lifts so it still fills. */
 @media (min-width: 1600px) and (min-height: 760px) { .ip-page.ip-site-assure { --big: 1.1; --big-cap: 72rem; } }
 @media (min-width: 2200px) and (min-height: 1000px) { .ip-page.ip-site-assure { --big: 1.25; --big-cap: 80rem; } }
 @media (min-width: 3200px) and (min-height: 1500px) { .ip-page.ip-site-assure { --big: 1.5; --big-cap: 100rem; } }
