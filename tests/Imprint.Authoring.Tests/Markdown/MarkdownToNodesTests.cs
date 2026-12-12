@@ -107,6 +107,17 @@ public sealed class MarkdownToNodesTests
     }
 
     [Fact]
+    public void A_link_to_an_uploaded_file_keeps_its_asset_reference()
+    {
+        var file = Guid.NewGuid();
+
+        var result = Convert($"The [data file](asset:{file:N}).");
+
+        Assert.True(result.Ok);
+        Assert.Contains($"href=\"asset:{file:N}\"", Html(Assert.Single(result.Nodes)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Two_trailing_spaces_are_a_hard_break_inside_one_paragraph()
     {
         var result = Convert("first line  \nsecond line");
@@ -256,6 +267,7 @@ public sealed class MarkdownToNodesTests
     [InlineData("[x](javascript:alert(1))")]
     [InlineData("[x](/relative/path)")]
     [InlineData("[x](ftp://files.test/a)")]
+    [InlineData("[x](asset:not-an-id)")]
     public void A_link_the_site_cannot_resolve_is_refused(string markdown)
     {
         var result = Convert(markdown);

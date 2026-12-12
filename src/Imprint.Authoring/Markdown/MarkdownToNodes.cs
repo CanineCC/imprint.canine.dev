@@ -37,7 +37,8 @@ public sealed record MarkdownConversion(NodeList Nodes, IReadOnlyList<MarkdownPr
 /// two trailing spaces or a trailing backslash, and <c>\</c> escapes.</para>
 ///
 /// <para><b>Links and images are addresses, not URLs.</b> An internal link is written
-/// <c>page:{guid}</c> and an image <c>media:{guid}</c>, because those are what resolve at render
+/// <c>page:{guid}</c>, a link to an uploaded file <c>asset:{guid}</c> (the publisher ships the file because
+/// the link exists) and an image <c>media:{guid}</c>, because those are what resolve at render
 /// — the first to the reader's own locale, the second to the WebP variant set. A relative path
 /// would publish a link that breaks on every translation and an image with no <c>srcset</c>, so
 /// both are refused with a message saying what to write instead.</para>
@@ -836,9 +837,10 @@ public static class MarkdownToNodes
         href.StartsWith("http://", StringComparison.Ordinal) ||
         href.StartsWith("mailto:", StringComparison.Ordinal) ||
         href.StartsWith('#') ||
-        (href.StartsWith("page:", StringComparison.Ordinal) && Guid.TryParse(href["page:".Length..].Split('#')[0], out _))
+        (href.StartsWith("page:", StringComparison.Ordinal) && Guid.TryParse(href["page:".Length..].Split('#')[0], out _)) ||
+        AssetHref.TryParse(href, out _)
             ? null
-            : $"'{href}' is not a link this site can resolve — use https:, mailto:, #section, or page:{{id}} for another page here.";
+            : $"'{href}' is not a link this site can resolve — use https:, mailto:, #section, page:{{id}} for another page here, or asset:{{id}} for an uploaded file.";
 
     // -------------------------------------------------------------------------- scanning
 

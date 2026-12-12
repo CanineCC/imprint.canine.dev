@@ -58,6 +58,7 @@ builder.Services.AddImprintAssetProcessing();
 builder.Services.AddHostedService<DuePostPublisher>();
 builder.Services.AddHostedService<Imprint.Authoring.Features.Schedules.DuePagePublisher>();
 builder.Services.AddSingleton<SmtpRelay>();
+builder.Services.AddSingleton(new ReviewNoticeLedger(dataDirectory));
 
 // LinkedIn: a signed article's LinkedIn text goes out once when it is published. Off (nothing sent, nothing
 // recorded) until Imprint:LinkedIn has a client id and secret AND someone has connected the pages; the tokens

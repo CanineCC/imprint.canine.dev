@@ -5,8 +5,8 @@ using Imprint.EventSourcing;
 namespace Imprint.Authoring.Projections;
 
 /// <summary>One post handed to a reviewer, as the notifier needs to describe it.</summary>
-/// <param name="Position">The event's global position — the notifier's cursor, and the reason
-/// a restart does not re-send yesterday's mail.</param>
+/// <param name="Position">The event's global position: which submission this is, so a post sent back and
+/// submitted again is told about again.</param>
 public sealed record PostReviewRequest(
     PostId PostId,
     SiteId SiteId,
@@ -21,10 +21,8 @@ public sealed record PostReviewRequest(
 /// handler: the mail must go whoever submitted — the editor, the authoring API, a script — and
 /// a handler that sends mail is a handler that fails when the mail server does.
 ///
-/// <para>The queue is bounded and never "consumed": a consumer keeps its own cursor and asks
-/// for what came after it (<see cref="Since"/>). That is what makes the replay at startup
-/// harmless — the whole history folds through here, and the notifier simply starts from the
-/// position the log had reached by then.</para>
+/// <para>The queue is bounded and never "consumed": the whole history folds through here at startup, and the
+/// notifier keeps its own record of which submission it has told somebody about.</para>
 /// </summary>
 public sealed class PostReviewQueue : ReadModel
 {
@@ -35,9 +33,8 @@ public sealed class PostReviewQueue : ReadModel
 
     private readonly List<PostReviewRequest> _requests = [];
 
-    /// <summary>Submissions after <paramref name="position"/>, oldest first — a consumer's next batch.</summary>
-    public IReadOnlyList<PostReviewRequest> Since(long position) =>
-        [.. _requests.Where(request => request.Position > position).OrderBy(request => request.Position)];
+    /// <summary>The newest submission of a post, or null when it was never submitted (or fell out of the cap).</summary>
+    public PostReviewRequest? Latest(PostId post) => _requests.LastOrDefault(request => request.PostId == post);
 
     public override void Apply(StoredEvent @event)
     {

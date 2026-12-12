@@ -1,4 +1,5 @@
 using Imprint.Authoring.Domain.Posts;
+using Imprint.Authoring.Domain.Sites;
 using Imprint.Authoring.Projections;
 using Imprint.EventSourcing;
 using Microsoft.Extensions.Configuration;
@@ -8,14 +9,13 @@ using Microsoft.Extensions.Logging;
 namespace Imprint.Editor.Notifications;
 
 /// <summary>
-/// Tells the reviewer that something is waiting for them. Driven by the event log rather than by
-/// the button that was pressed, so a submission made through the authoring API or a script sends
-/// the same mail as one made in the editor.
+/// Tells the reviewers that something is waiting for them, and reminds them until one of them answers
+/// (<see cref="ReviewNoticeSchedule"/>). Driven by the event log rather than by the button that was pressed, so
+/// a submission made through the authoring API or a script sends the same mail as one made in the editor.
 ///
-/// <para>The cursor starts at the position the log had reached when this service started — after
-/// the startup replay, which folds every historical submission through
-/// <see cref="PostReviewQueue"/>. Without that watermark, every restart would mail the reviewer
-/// about every post ever submitted.</para>
+/// <para>What has been delivered is kept in <see cref="ReviewNoticeLedger"/>, never assumed: a mail the relay
+/// refused is tried again, and a restart neither loses a notice nor repeats one. The first run ever finds no
+/// ledger, and takes the submissions already in the log as told when they were made.</para>
 /// </summary>
 public sealed class ReviewMailer(
     ProjectionEngine projections,
@@ -23,24 +23,21 @@ public sealed class ReviewMailer(
     PostList posts,
     SiteOverview sites,
     SmtpRelay relay,
+    ReviewNoticeLedger ledger,
     IConfiguration configuration,
+    TimeProvider clock,
     ILogger<ReviewMailer> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
 
-    private long _cursor;
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Everything already in the log is history, not news.
-        _cursor = projections.Position;
-        logger.LogInformation("Review notifications start from log position {Position}.", _cursor);
-
         using var timer = new PeriodicTimer(Interval);
         while (await SafeWait(timer, stoppingToken))
         {
             try
             {
+                await projections.CatchUp(stoppingToken);
                 await Notify(stoppingToken);
             }
             catch (OperationCanceledException)
@@ -66,49 +63,84 @@ public sealed class ReviewMailer(
         }
     }
 
-    private async Task Notify(CancellationToken ct)
+    /// <summary>One pass over every post that waits for a reviewer.</summary>
+    internal async Task Notify(CancellationToken ct)
     {
-        foreach (var request in queue.Since(_cursor))
+        if (!relay.Configured)
         {
-            // The cursor advances whether or not the mail lands. A relay that is down would
-            // otherwise re-send the same notice every fifteen seconds until it comes back — and
-            // the reviewer's inbox is not a retry queue. The submission is visible in the editor
-            // regardless, which is the durable half of "you have something to review".
-            _cursor = request.Position;
+            return; // nothing can be told, so nothing is recorded as told
+        }
 
-            if (posts.Get(request.PostId) is not { } post || sites.Get(post.SiteId) is not { } site)
-            {
-                continue;
-            }
+        var waiting = Waiting();
+        if (!ledger.Exists)
+        {
+            ledger.Write(waiting.ToDictionary(
+                item => item.Post.Id.Compact,
+                item => new ReviewNotice(item.Request.Position, [item.Request.At])));
+            logger.LogInformation("Review notices start with {Count} post(s) already waiting.", waiting.Count);
+            return;
+        }
 
-            if (!site.HasReviewer)
+        var notices = ledger.Read();
+        foreach (var (site, post, request) in waiting)
+        {
+            var key = post.Id.Compact;
+            var now = clock.GetUtcNow();
+            var known = notices.GetValueOrDefault(key);
+            var due = ReviewNoticeSchedule.DueAt(now, request.Position, known);
+            if (due is ReviewNoticeDue.Nothing)
             {
-                logger.LogWarning(
-                    "Post '{Slug}' was submitted for review but '{Site}' has no reviewer configured.",
-                    post.Slug.Value, site.Name);
                 continue;
             }
 
             // Every reviewer: any one of them may answer, so each has to know it is waiting.
             var title = post.Title.Resolve(site.DefaultLocale, site.DefaultLocale);
-            await relay.Send(
+            var delivered = await relay.Send(
                 [.. site.Reviewers.Select(r => r.Email)],
-                $"[{site.Name}] Review requested: {title}",
-                Body(request, title, site.Name),
+                $"[{site.Name}] {(due is ReviewNoticeDue.Reminder ? "Still waiting for review" : "Review requested")}: {title}",
+                Body(request, post, title, site.Name, due),
                 replyTo: request.SubmittedBy.Contains('@') ? request.SubmittedBy : null,
                 ct);
+
+            var before = known?.Submission == request.Position ? known : new ReviewNotice(request.Position, []);
+            notices[key] = delivered
+                ? before with { Delivered = [.. before.Delivered, now], FailedAt = null }
+                : before with { FailedAt = now };
+            // After each mail, not after the pass: a restart half way must not repeat the ones that went out.
+            ledger.Write(notices);
+        }
+
+        var stillWaiting = waiting.Select(item => item.Post.Id.Compact).ToHashSet();
+        if (notices.Keys.Any(key => !stillWaiting.Contains(key)))
+        {
+            ledger.Write(notices.Where(pair => stillWaiting.Contains(pair.Key)).ToDictionary());
         }
     }
 
-    private string Body(PostReviewRequest request, string title, string siteName)
+    private List<(Site Site, PostSummary Post, PostReviewRequest Request)> Waiting() =>
+    [
+        .. from site in sites.Active
+           where site.HasReviewer
+           from post in posts.All(site.Id)
+           where post.Review is PostReview.Pending
+           let request = queue.Latest(post.Id)
+           where request is not null
+           select (site, post, request),
+    ];
+
+    private string Body(PostReviewRequest request, PostSummary post, string title, string siteName, ReviewNoticeDue due)
     {
         var link = $"{(configuration["ImprintBaseUrl"] ?? "").TrimEnd('/')}/posts/{request.PostId.Compact}";
-        var when = request.ProposedPublishAt is { } at
+        // The post's date, not the submission's: it can be moved while the post waits.
+        var when = post.PublishAt is { } at
             ? $"{EditorialTime.ForAuthor(at)} ({EditorialTime.Zone.Id})"
             : "to be decided — you choose";
+        var opening = due is ReviewNoticeDue.Reminder
+            ? $"A post on {siteName} has waited for public relations review since {EditorialTime.ForAuthor(request.At)}."
+            : $"{request.SubmittedBy} has sent a post on {siteName} for public relations review.";
 
         return $"""
-            {request.SubmittedBy} has sent a post on {siteName} for public relations review.
+            {opening}
 
             Post:            {title}
             Proposed go-live: {when}
@@ -118,7 +150,7 @@ public sealed class ReviewMailer(
                 {link}
 
             Nothing is published until you approve it. Approving without a date keeps it waiting
-            until someone sets one.
+            until someone sets one. You are reminded until one of you approves it or sends it back.
             """;
     }
 }

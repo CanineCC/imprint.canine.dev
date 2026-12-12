@@ -258,6 +258,7 @@ public sealed class SitePreview(
         ".woff" => "font/woff",
         ".xml" => "application/xml; charset=utf-8",
         ".txt" => "text/plain; charset=utf-8",
+        ".csv" => "text/csv; charset=utf-8",
         ".webp" => "image/webp",
         ".png" => "image/png",
         ".jpg" or ".jpeg" => "image/jpeg",
