@@ -17,12 +17,12 @@ namespace Imprint.Publishing;
 /// <para>A price is printed exactly as the product formatted it (its <c>price</c> text): formatting a
 /// currency twice is how two pages come to disagree about what something costs. A payload with nothing
 /// on sale renders nothing, so the widget's placeholder stays rather than a page reading as free.</para>
-/// <para>★ ONLY CCA IS IN LINES (owner, 2026-11-01). Assert is priced per seat, Assure per repository, Assay per repository's report or
+/// <para>★ ONLY CCA IS IN LINES (owner, 2026-11-01). Assert is priced per team, Assure per repository, Assay per repository's report or
 /// year, so their prices never print a line figure, even when an older payload carries one.</para>
 /// </remarks>
 public static class ProductPricingTemplate
 {
-    /// <summary>Assert: the plans, priced per developer a month (each person who committed in the last 90 days).</summary>
+    /// <summary>Assert: the plans, priced per team a month, each in the unit the product's own priceText states.</summary>
     public const string AssertName = "assert-pricing";
 
     /// <summary>Assure: one price per repository a month.</summary>
@@ -53,7 +53,7 @@ public static class ProductPricingTemplate
         {
             html.Append("<div class=\"ip-stack\"><h3>").Append(Esc(Str(plan, "name"))).Append("</h3>");
             html.Append("<p class=\"ip-price\">").Append(Esc(Str(plan, "price")))
-                .Append("<span class=\"ip-price-unit\">per developer a month</span></p>");
+                .Append("<span class=\"ip-price-unit\">").Append(Esc(AssertUnit(plan))).Append("</span></p>");
             if (Str(plan, "tagline") is { Length: > 0 } tagline)
             {
                 html.Append("<div class=\"ip-prose\"><p>").Append(Esc(tagline)).Append("</p></div>");
@@ -65,6 +65,18 @@ public static class ProductPricingTemplate
 
         html.Append("</div>");
         return html.ToString();
+    }
+
+    /// <summary>The words after an Assert price, taken from the product's priceText ("€400 per team a month" gives
+    /// "per team a month"), so the page says what the product bills. A payload without one falls back to the team:
+    /// Assert has been priced per team since 3 December 2026, never per developer.</summary>
+    private static string AssertUnit(JsonElement plan)
+    {
+        var price = Str(plan, "price");
+        var text = Str(plan, "priceText");
+        return text.Length > price.Length && text.StartsWith(price, StringComparison.Ordinal)
+            ? text[price.Length..].Trim()
+            : "per team a month";
     }
 
     /// <summary>The languages Assure's price has its own words in, besides English.</summary>

@@ -9,10 +9,15 @@ public sealed class ProductPricingTemplateTests
 {
     private const string AssertJson = """
         {"product":"assert","currency":"EUR","vatIncluded":false,"plans":[
-          {"key":"assert-standard","name":"Standard","tagline":"For the team doing the work.","pricePerAuthorEur":20,"price":"€20",
-           "linesPerAuthorPerMonth":1000000,"fairUseCeilingPercent":150,"features":["Core survey","Agent-fix loop"]},
-          {"key":"assert-pro","name":"Pro","tagline":"For a team that answers to someone outside it.","pricePerAuthorEur":30,"price":"€30",
-           "linesPerAuthorPerMonth":1000000,"fairUseCeilingPercent":150,"features":["Core survey","Compliance"]}]}
+          {"key":"assert-standard","name":"Standard","tagline":"For the team doing the work.","priceEur":200,"price":"€200",
+           "unit":"month","priceText":"€200 a month","teams":1,"maxPeoplePerTeam":20,"features":["Core survey","Agent-fix loop"]},
+          {"key":"assert-pro","name":"Pro","tagline":"For a team that answers to someone outside it.","priceEur":400,"price":"€400",
+           "unit":"team","priceText":"€400 per team a month","teams":null,"maxPeoplePerTeam":20,"features":["Core survey","Compliance"]}]}
+        """;
+
+    /// <summary>A payload from before priceText: the unit falls back to the team, never to a developer.</summary>
+    private const string AssertJsonWithoutPriceText = """
+        {"product":"assert","plans":[{"key":"assert-pro","name":"Pro","price":"€400"}]}
         """;
 
     private const string AssureJson = """
@@ -45,13 +50,17 @@ public sealed class ProductPricingTemplateTests
     }
 
     [Fact]
-    public void Assert_renders_each_plan_per_developer_with_its_tagline_and_never_the_catalogue_s_module_names()
+    public void Assert_renders_each_plan_in_the_unit_its_price_text_states_with_its_tagline_and_never_the_catalogue_s_module_names()
     {
+        // Assert is priced per team (owner, 3 December 2026): the unit comes from the product's own priceText,
+        // so the page can never again say "per developer" while the product bills per team.
         var html = ProductPricingTemplate.RenderAssert(AssertJson);
         Assert.NotNull(html);
         Assert.Contains("<h3>Standard</h3>", html);
-        Assert.Contains("€20<span class=\"ip-price-unit\">per developer a month</span>", html);
-        Assert.Contains("€30", html);
+        Assert.Contains("€200<span class=\"ip-price-unit\">a month</span>", html);
+        Assert.Contains("€400<span class=\"ip-price-unit\">per team a month</span>", html);
+        Assert.DoesNotContain("developer", html);
+        Assert.Contains("€400<span class=\"ip-price-unit\">per team a month</span>", ProductPricingTemplate.RenderAssert(AssertJsonWithoutPriceText));
         Assert.DoesNotContain("lines", html);   // only CCA is priced in lines, even when an older payload carries the figure
         // The payload's features are the catalogue's module names ("Core survey", "VIP queue"); the page states what each plan
         // includes in its own table, so the widget prints none (owner, 13 November 2026: one list, in the customer's words).
