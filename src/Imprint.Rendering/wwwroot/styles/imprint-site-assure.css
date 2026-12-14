@@ -334,6 +334,69 @@
 .ip-site-assure .ip-ap-cta .ip-prose :is(a, strong) { color: #ffffff; }
 .ip-site-assure .ip-ap-cta .ip-prose a { text-decoration: underline; text-underline-offset: 0.2em; }
 
+/* ── PHOTOS (owner, 2026-12-14) ────────────────────────────────────────────────
+   Real photos, placed by where an image stands on the page; none of this applies until a page holds one.
+   A photo directly in the top band stands on the right, where Home has the example result. A photo
+   directly in a statement band stands on the left under the heading, beside the text. A photo directly
+   in the last call is its background: drawn in grey and multiplied into the orange, so it can only
+   darken the field and white lettering keeps its contrast; the heading is then white throughout,
+   because ink no longer reads on it. A photo placed after a document page's introduction stands to the
+   right of the page's opening. Photos take the example result's 22px corner. */
+.ip-site-assure .ip-ap-hero > .ip-stack > .ip-img,
+.ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack > .ip-img {
+  width: 100%; max-width: none; margin: 2.25rem 0 0; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 22px;
+}
+@media (min-width: 901px) {
+  .ip-site-assure .ip-ap-hero > .ip-stack:has(> .ip-img) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 31rem); column-gap: 4rem; row-gap: 0;
+  }
+  .ip-site-assure .ip-ap-hero > .ip-stack:has(> .ip-img) > :not(.ip-img) + :not(.ip-img) { margin-top: 1.1rem; }
+  .ip-site-assure .ip-ap-hero > .ip-stack > .ip-img {
+    grid-column: 2; grid-row: 1 / span 8; align-self: center; margin: 0; height: 29.5rem; aspect-ratio: auto;
+  }
+}
+@media (min-width: 900px) {
+  .ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack:has(> .ip-img) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 37.5rem); column-gap: 3.5rem;
+  }
+  .ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack:has(> .ip-img) > :is(.ip-kicker, h2) { grid-column: 1 / -1; }
+  .ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack:has(> .ip-img) > .ip-img {
+    grid-column: 1; grid-row: 3; margin-top: 3rem; height: 21.25rem; aspect-ratio: auto;
+  }
+  .ip-site-assure main .ip-ap-feature-grid:not(:has(.ip-grid, .ip-columns)) > .ip-stack:has(> .ip-img) > .ip-prose:not(.ip-kicker) {
+    grid-column: 2; grid-row: 3; margin: 3rem 0 0 !important; align-self: center !important;
+  }
+}
+.ip-site-assure main .ip-ap-cta:has(> .ip-stack > .ip-img) { position: relative; isolation: isolate; overflow: hidden; }
+.ip-site-assure main .ip-ap-cta > .ip-stack > .ip-img {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; margin: 0;
+  aspect-ratio: auto; object-fit: cover; border-radius: 0;
+  filter: grayscale(1) contrast(1.1); mix-blend-mode: multiply; opacity: 0.6;
+}
+.ip-site-assure main .ip-ap-cta:has(> .ip-stack > .ip-img) > .ip-stack > h2 { color: #ffffff; }
+.ip-site-assure main .ip-section:not([class*="ip-ap-"]) > .ip-stack > .ip-img {
+  width: 100%; max-width: 28rem; margin: 0.5rem 0; aspect-ratio: 6 / 5; object-fit: cover; border-radius: 22px;
+}
+@media (min-width: 900px) {
+  /* The opening of a document page: its name, heading and introduction, then the photo, then the next
+     two blocks run beside it; everything after spans the page again. */
+  .ip-site-assure main .ip-section:not([class*="ip-ap-"]) > .ip-stack:has(> .ip-img) {
+    display: grid; grid-template-columns: minmax(0, 1fr) 25rem; column-gap: 3rem; align-items: start;
+  }
+  .ip-site-assure main .ip-section:not([class*="ip-ap-"]) > .ip-stack:has(> .ip-img) > * { grid-column: 1 / -1; }
+  .ip-site-assure main .ip-section:not([class*="ip-ap-"]) > .ip-stack > :has(~ .ip-img),
+  .ip-site-assure main .ip-section:not([class*="ip-ap-"]) > .ip-stack > .ip-img + *,
+  .ip-site-assure main .ip-section:not([class*="ip-ap-"]) > .ip-stack > .ip-img + * + * { grid-column: 1; }
+  .ip-site-assure main .ip-section:not([class*="ip-ap-"]) > .ip-stack > .ip-img {
+    grid-column: 2; grid-row: 1 / span 5; max-width: none; margin: 0; height: 20.625rem; aspect-ratio: auto;
+  }
+}
+/* On paper the orange fields print white, so their white lettering takes ink and a background photo is left out. */
+@media print {
+  .ip-site-assure :is(.ip-site-header, .ip-ap-hero, .ip-ap-cta, .ip-ap-feature-grid) :is(h1, h2, p, a, strong, span) { color: #000000 !important; }
+  .ip-site-assure main .ip-ap-cta > .ip-stack > .ip-img { display: none; }
+}
+
 /* Touch targets: brand document 5.5 and the kit ask 44px for every control. The shared header
    draws the theme switch and the menu button at 34px and the header button at 35px. */
 .ip-site-assure .ip-header-actions [data-theme-toggle],
