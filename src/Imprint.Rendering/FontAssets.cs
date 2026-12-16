@@ -52,6 +52,7 @@ public static class FontAssets
 
     private static IReadOnlyList<FontFile>? _assayPreview;
     private static IReadOnlyList<FontFile>? _canineCodeAnalyzer;
+    private static IReadOnlyList<FontFile>? _canine;
 
     /// <summary>
     /// The faces only one site's own sheet names, written only on that site: Assay's Source Serif 4 with
@@ -74,6 +75,11 @@ public static class FontAssets
         [
             Load("fonts/atkinson-next-var.woff2", "Imprint.Rendering.fonts.atkinson-next-var.woff2"),
             Load("fonts/atkinson-mono-var.woff2", "Imprint.Rendering.fonts.atkinson-mono-var.woff2"),
+        ],
+        // canine.dev's text face since the garnet look of 2026-12-16; named only by imprint-site-canine.css.
+        "canine" => _canine ??=
+        [
+            Load("fonts/archivo-var.woff2", "Imprint.Rendering.fonts.archivo-var.woff2"),
         ],
         _ => [],
     };

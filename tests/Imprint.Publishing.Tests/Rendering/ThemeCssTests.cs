@@ -190,7 +190,12 @@ public sealed class ThemeCssTests
         Assert.DoesNotContain("caninepreview", css);
         Assert.Equal(string.Empty, ThemeCss.SiteCss("Canine Preview"));
         Assert.DoesNotContain(".ip-site-canine .ip-h-accent", ThemeCss.MarketingCss);
-        Assert.Empty(FontAssets.ForSite(ThemeCss.SiteSlug("Canine")));
+        // The garnet look of 2026-12-16 sets canine.dev in Archivo, which ships to that site alone.
+        Assert.Equal([("Headings", "Archivo"), ("Text", "Archivo")], ThemeCss.SiteFaces("Canine"));
+        var archivo = Assert.Single(FontAssets.ForSite(ThemeCss.SiteSlug("Canine")));
+        Assert.Equal("fonts/archivo-var.woff2", archivo.RelativePath);
+        Assert.NotEmpty(archivo.Bytes);
+        Assert.DoesNotContain(FontAssets.All, font => font.RelativePath.Contains("archivo", StringComparison.Ordinal));
     }
 
     /// <summary>
