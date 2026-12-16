@@ -415,7 +415,9 @@
 /* Logos are drawn at the size they are shown, so the phone's "tap to enlarge" (svg-zoom.js) never frames them: the
    script takes a figure's drawn width from --ip-svg-w before it looks at the viewBox, and frames it only when the
    column shrinks it below four fifths of that width. */
-.ip-site-canine :is(#products, .ip-ap-cta, .ip-ap-timeline, #open-to-read) .ip-svg { --ip-svg-w: 1px; }
+/* !important since 2026-12-16: a logo given a width in the editor carries --ip-svg-w in its own style attribute, which
+   beat this rule, so on a phone the four logos under the story and the Resource Center mark were framed after all. */
+.ip-site-canine :is(#products, .ip-ap-cta, .ip-ap-timeline, #open-to-read) .ip-svg { --ip-svg-w: 1px !important; }
 
 /* ── THE RESOURCE CENTER'S CARD (owner, 2026-10-31: "the resource center has its own logo and style"): it is drawn in the
    Resource Center's own look, never in canine.dev's garnet: its mark beside its name in ink, as in its own header, its
@@ -801,6 +803,10 @@ html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc table.ip-table 
 html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc table.ip-table td::before{color:#f4c9d0 !important}
 }
 @media (prefers-color-scheme:dark) and (max-width:767px){html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li:nth-child(2){border-top:1px solid rgb(255 255 255 / .16) !important}}
+
+/* The phone menu's "Write to us" is the header's button handed to the sheet, so it is drawn as that button: silver
+   with ink lettering. Until 2026-12-16 the menu's link colour won over the button's own, and it read pale on pale. */
+html body.ip-page.ip-site-canine .ip-nav-open .ip-nav-cta-item > .ip-nav-cta { background: linear-gradient(180deg, #fff, #e9e2e3); color: #1c2126; box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
 
 /* On paper the garnet and sea fields print white, so their light lettering takes ink and a background photo is left out. */
 @media print {
