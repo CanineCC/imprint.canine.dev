@@ -2107,5 +2107,15 @@
       { "name": "lenses", "label": "Lenses (JSON array of {label, value})", "type": "text", "default": "[]" },
       { "name": "facts", "label": "Facts (JSON array of {label, value, mono?})", "type": "text", "default": "[]" }
     ]
+  },
+  {
+    "tag": "ccl-setup",
+    "name": "CCL setup builder",
+    "description": "The Canine Code Linter's setup builder: the reader picks where CCL runs (GitHub Actions, GitLab, Azure Pipelines or their own machine) and whether the repository has Go code or wants new lines tested; it shows the files to write and the commands to run, each with a Copy button, and the sentence that lets their AI do it. Everything shown is fetched from the site's own setup API (/api/v1/setup/), the same answers an AI reads; nothing is sent anywhere.",
+    "bundle": "ccl-setup.js",
+    "placeholder": "CCL setup builder",
+    "props": [
+      { "name": "api", "label": "Setup API folder", "type": "text", "default": "/api/v1/setup/" }
+    ]
   }
 ]
