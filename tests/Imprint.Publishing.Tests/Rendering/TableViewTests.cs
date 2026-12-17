@@ -35,6 +35,31 @@ public sealed class TableViewTests
     }
 
     [Fact]
+    public async Task The_scroll_wrapper_is_a_named_region_a_keyboard_can_reach()
+    {
+        // axe scrollable-region-focusable: at 320 px a wide table scrolls inside its wrapper, and a keyboard
+        // user can only scroll what can take focus. A focusable box needs a name, so it is a labelled region.
+        var node = new TableNode
+        {
+            Id = NodeId.New(),
+            Head = [En("Rule"), En("Reports")],
+            Rows = [[En("CCL0001"), En("12")]],
+        };
+
+        var html = await RenderHarness.RenderNode(Static, node);
+
+        Assert.Contains("<div class=\"ip-table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table: Rule, Reports\"", html);
+    }
+
+    [Fact]
+    public async Task A_headless_tables_region_is_still_named()
+    {
+        var html = await RenderHarness.RenderNode(Static, new TableNode { Id = NodeId.New(), Rows = [[En("x")]] });
+
+        Assert.Contains("tabindex=\"0\" role=\"region\" aria-label=\"Table\"", html);
+    }
+
+    [Fact]
     public async Task A_headless_table_emits_no_thead()
     {
         var node = new TableNode { Id = NodeId.New(), Rows = [[En("only body")]] };

@@ -78,7 +78,7 @@
   <script>@((MarkupString)PublisherScripts.LanguagePreference)</script>
   <link rel="stylesheet" href="@Chrome.StylesheetHref" />
 </head>
-<body class="ip-page ip-site-@SiteSlug">
+<body class="ip-page @SiteClasses">
   <a href="#main">Skip to content</a>
   <header class="ip-site-header@(Chrome.ResourceCenterBrand is null ? "" : " rc-top")">
     @if (Chrome.ResourceCenterBrand is not null)
@@ -274,5 +274,5 @@
     /// per property — canine.dev's mark is ink where every product's is its accent — and a class on
     /// the body is the smallest way to say so without a stylesheet per site.
     /// </summary>
-    private string SiteSlug => ThemeCss.SiteSlug(Chrome.SiteName);
+    private string SiteClasses => ThemeCss.SiteClasses(Chrome.SiteName);
 }

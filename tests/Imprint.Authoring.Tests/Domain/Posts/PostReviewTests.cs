@@ -226,6 +226,27 @@ public sealed class PostReviewTests
             .ThenRaised(new PostPublished(now, 1, BodySha));
     }
 
+    [Fact]
+    public void Publish_of_a_post_approved_for_a_later_time_is_refused_before_that_time()
+    {
+        // Incident 2026-12-17: an approval is the reviewer's signature on the words AND the date. A post
+        // approved to go live tomorrow must not go out today because somebody pressed Publish; to go out
+        // sooner, the go-live time is moved first, and that move is in the log.
+        var now = new DateTimeOffset(2026, 9, 1, 6, 0, 0, TimeSpan.FromHours(2));
+
+        AggregateSpec.For<Post>()
+            .Given(Created(), Body(), new PostSubmittedForReview(September, null), new PostReviewApproved(September, 1, BodySha))
+            .When(post => post.Publish(En, now))
+            .ThenFails("approved to go live");
+    }
+
+    [Fact]
+    public void Publish_of_a_post_approved_for_a_time_that_has_come_goes_live_dated_by_it() =>
+        AggregateSpec.For<Post>()
+            .Given(Created(), Body(), new PostSubmittedForReview(September, null), new PostReviewApproved(September, 1, BodySha))
+            .When(post => post.Publish(En, September.AddSeconds(30)))
+            .ThenRaised(new PostPublished(September, 1, BodySha));
+
     // -------------------------------------------------------------------- date
 
     [Fact]

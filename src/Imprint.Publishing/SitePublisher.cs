@@ -1649,7 +1649,7 @@ public sealed class SitePublisher(
             [
                 .. FontAssets.All,
                 .. _siteKind == SiteKind.ResourceCenter ? FontAssets.ResourceCenter : [],
-                .. FontAssets.ForSite(ThemeCss.SiteSlug(_siteName)),
+                .. FontAssets.ForSite(ThemeCss.LookSlug(_siteName)),
             ];
 
         private async Task CopyAssets(CancellationToken ct)

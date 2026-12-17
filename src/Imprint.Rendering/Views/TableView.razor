@@ -6,8 +6,11 @@
    through the same resolver, so a page: link reaches the reader's own locale. The wrapper owns
    horizontal overflow so a wide table scrolls inside its own box and the page body never
    scrolls sideways for it. scope="col" because every header cell heads a column: a screen
-   reader then announces it with each cell under it. *@
-<div class="ip-table-wrap" @attributes="NodeAttributes">
+   reader then announces it with each cell under it.
+   The wrapper takes focus (tabindex="0") because at 320 px it is what scrolls, and a keyboard can only
+   scroll a box it can reach (axe scrollable-region-focusable); a focusable box needs a name, so it is a
+   region named by its columns. *@
+<div class="ip-table-wrap" tabindex="0" role="region" aria-label="@RegionName" @attributes="NodeAttributes">
   <table class="ip-table">
     @if (Node.Head.Count > 0)
     {
@@ -33,6 +36,24 @@
 </div>
 
 @code {
+  /// <summary>"Table: Rule, Reports": the header cells say what the table is; a headless one is just "Table".</summary>
+  private string RegionName
+  {
+    get
+    {
+      var heads = Node.Head.Select(cell => Resolve(cell).Trim()).Where(text => text.Length > 0).ToList();
+      if (heads.Count == 0)
+      {
+        return "Table";
+      }
+
+      // Inline cells are markup; the name is text.
+      var plain = string.Join(", ", heads.Select(text => System.Net.WebUtility.HtmlDecode(
+        System.Text.RegularExpressions.Regex.Replace(text, "<[^>]*>", ""))));
+      return $"Table: {plain}";
+    }
+  }
+
   private RenderFragment Cell(LocalizedText cell) => builder =>
   {
     if (Node.CellMarkup == TableCellMarkup.Inline)

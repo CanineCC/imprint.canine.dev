@@ -67,7 +67,7 @@ else
                 <label class="post-when">
                     <span class="post-when-label">Go live</span>
                     <input type="datetime-local" class="ed-input post-when-input" data-testid="post-publish-at"
-                           value="@_publishAtLocal" @onchange="OnPublishAtChanged"
+                           @ref="_whenBox" value="@_publishAtLocal" @onchange="OnPublishAtChanged"
                            disabled="@(_status == PostStatus.Published)"
                            title="@($"Wall-clock time in {EditorialTime.Zone.Id}. Leave empty for 'to be decided'.")" />
                     @if (_publishAtLocal.Length > 0 && _status != PostStatus.Published)
@@ -119,8 +119,11 @@ else
                             title="@($"Send to {recipients} for public relations review")"
                             @onclick="SubmitForReview">Send for review</button>
                 }
-                else if (_hold is null)
+                else if (_hold is null && !(_status == PostStatus.Scheduled && _review == PostReview.Approved))
                 {
+                    @* An approved post with its time still ahead is not offered "Publish now": the approval signed
+                       that time, and the store refuses to publish before it (incident 2026-12-17). Moving the
+                       go-live box is how it goes sooner. *@
                     <button type="button" class="ed-btn ed-btn-primary" data-testid="post-publish"
                             title="@(IsFuture ? "Publish now, ignoring the scheduled date" : "Publish this post")"
                             @onclick="Publish">@(IsFuture ? "Publish now" : "Publish")</button>
@@ -495,15 +498,51 @@ else
 
     private async Task OnPublishAtChanged(ChangeEventArgs args)
     {
-        var text = args.Value?.ToString() ?? "";
         // The browser hands back "yyyy-MM-ddTHH:mm" in the user's own reading of local time; it is
-        // interpreted in the editorial zone, which is the zone the label promises.
-        DateTimeOffset? at = DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.None, out var local)
-            ? EditorialTime.FromLocal(local)
-            : null;
+        // interpreted in the editorial zone, which is the zone the label promises. Text that is not an
+        // instant is said to be so, never saved as "to be decided" (incident 2026-12-17).
+        var box = GoLiveBox.Read(args.Value?.ToString(), incomplete: false);
+        if (!box.IsValid)
+        {
+            Toasts.Error(box.Error!);
+            return;
+        }
 
-        await SetPublishAt(at);
+        await SetPublishAt(box.At);
+    }
+
+    private ElementReference _whenBox;
+    private IJSObjectReference? _whenModule;
+
+    private sealed record WhenBoxState(string Value, bool Incomplete);
+
+    /// <summary>
+    /// The go-live box as the person sees it NOW, read from the browser. The change event is not enough: a
+    /// datetime-local fires none for a date with no time, so the last saved value can be "to be decided" while
+    /// the box shows tomorrow. Every decision reads this first; an incomplete box stops it with the reason.
+    /// </summary>
+    private async Task<GoLiveBox?> ReadWhenBox()
+    {
+        GoLiveBox box;
+        try
+        {
+            _whenModule ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/post-when.js");
+            var state = await _whenModule.InvokeAsync<WhenBoxState>("read", _whenBox);
+            box = GoLiveBox.Read(state.Value, state.Incomplete);
+        }
+        catch (JSException)
+        {
+            // Without the browser's answer the box cannot be trusted: stop rather than guess "to be decided".
+            box = new GoLiveBox(null, "The go-live box could not be read. Reload the page and try again.");
+        }
+
+        if (!box.IsValid)
+        {
+            Toasts.Error(box.Error!);
+            return null;
+        }
+
+        return box;
     }
 
     private async Task SetPublishAt(DateTimeOffset? at)
@@ -524,8 +563,13 @@ else
         // The date in the box travels with the submission as the author's proposal — the reviewer
         // sees it in the mail and can change it before approving.
         // The reviewer must read what is on screen, not what the autosave last managed.
+        if (await ReadWhenBox() is not { } box)
+        {
+            return;
+        }
+
         await FlushBody();
-        if (await Commands.Run(new SubmitPostForReview(_id, _locale.Value, _publishAt, null)))
+        if (await Commands.Run(new SubmitPostForReview(_id, _locale.Value, box.At, null)))
         {
             Toasts.Show($"Sent to {Recipients} for review.");
             ApplyPost(await Store.LoadOrDefault<Post>(_id.Stream) ?? _post!);
@@ -534,9 +578,15 @@ else
 
     private async Task Approve()
     {
-        if (await Commands.Run(new ApprovePostReview(_id, _publishAt)))
+        // The approval carries the time IN THE BOX, read now, not the last one the change event saved.
+        if (await ReadWhenBox() is not { } box)
         {
-            Toasts.Show(_publishAt is { } at
+            return;
+        }
+
+        if (await Commands.Run(new ApprovePostReview(_id, box.At)))
+        {
+            Toasts.Show(box.At is { } at
                 ? $"Approved — it goes live {EditorialTime.ForAuthor(at)}."
                 : "Approved. It waits until a date is set.");
             ApplyPost(await Store.LoadOrDefault<Post>(_id.Stream) ?? _post!);
@@ -1021,6 +1071,23 @@ else
             return;
         }
 
+        if (await ReadWhenBox() is not { } box)
+        {
+            return;
+        }
+
+        // The box shows a time that was never saved: save it instead of publishing, because the button the
+        // person pressed was labelled for the saved time, not for this one.
+        if (box.At != _publishAt)
+        {
+            await SetPublishAt(box.At);
+            if (box.At is { } later && later > DateTimeOffset.UtcNow)
+            {
+                Toasts.Show($"Go-live time saved: it publishes by itself {EditorialTime.ForAuthor(later)}.");
+                return;
+            }
+        }
+
         await FlushBody();
         await Commands.Run(new PublishPost(_id, _locale.Value));
         Refresh();
@@ -1128,7 +1195,7 @@ else
             }
         }
 
-        foreach (var module in new[] { _dropModule, _caretModule, _splitModule })
+        foreach (var module in new[] { _dropModule, _caretModule, _splitModule, _whenModule })
         {
             if (module is null)
             {

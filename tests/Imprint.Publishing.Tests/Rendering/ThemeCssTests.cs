@@ -663,4 +663,22 @@ public sealed class ThemeCssTests
     /// by the prose explaining them.</summary>
     private static string WithoutComments(string css) =>
         System.Text.RegularExpressions.Regex.Replace(css, @"/\*.*?\*/", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+
+    [Fact]
+    public void The_linter_site_wears_the_analyzers_look_from_the_same_sheet_never_a_copy()
+    {
+        // CCL wears CCA's kit (brand source: docs/design/brand/). Its pages take CCA's graphite header, footer and
+        // hero by naming CCA's look, so the linter's sheet IS the analyzer's sheet and the two cannot drift.
+        Assert.Equal("caninecodeanalyzer", ThemeCss.LookSlug("Canine Code Linter"));
+        Assert.Same(ThemeCss.SiteCss("Canine Code Analyzer"), ThemeCss.SiteCss("Canine Code Linter"));
+        Assert.Equal(ThemeCss.SiteFaces("Canine Code Analyzer"), ThemeCss.SiteFaces("Canine Code Linter"));
+        Assert.Equal(2, FontAssets.ForSite(ThemeCss.LookSlug("Canine Code Linter")).Count);
+
+        // The body carries its own hook and the look's, so the look's rules apply and a rule of its own can still
+        // be keyed to the linter alone.
+        Assert.Equal("ip-site-caninecodelinter ip-site-caninecodeanalyzer", ThemeCss.SiteClasses("Canine Code Linter"));
+        Assert.Equal("ip-site-caninecodeanalyzer", ThemeCss.SiteClasses("Canine Code Analyzer"));
+        Assert.Equal("ip-site-watchdog", ThemeCss.SiteClasses("Watchdog"));
+        Assert.Equal("watchdog", ThemeCss.LookSlug("Watchdog"));
+    }
 }

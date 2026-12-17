@@ -286,6 +286,18 @@ public sealed class PostEditorTests(EditorFixture fixture)
         // ---- resubmitted, then approved with a date of the reviewer's own choosing
         await page.ClickAsync("[data-testid='post-submit-review']");
         await Expect(page.Locator("[data-testid='post-status']")).ToHaveTextAsync("In review");
+
+        // Incident 2026-12-17: a box with a date and no time has the value "" and fires no change, yet shows a
+        // date. Approve must refuse it rather than approve "to be decided" (and nothing must go live).
+        var when = page.Locator("[data-testid='post-publish-at']");
+        await when.FillAsync("");
+        await when.FocusAsync();
+        await page.Keyboard.TypeAsync("04");
+        Assert.True(await when.EvaluateAsync<bool>("el => el.validity.badInput"));
+        await page.ClickAsync("[data-testid='post-approve']");
+        await Expect(page.Locator(".ed-toast").Last).ToContainTextAsync("not complete");
+        await Expect(page.Locator("[data-testid='post-status']")).ToHaveTextAsync("In review");
+
         await page.FillAsync("[data-testid='post-publish-at']", "2027-04-15T08:30");
         await page.ClickAsync("[data-testid='post-approve']");
 
@@ -303,8 +315,13 @@ public sealed class PostEditorTests(EditorFixture fixture)
             await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "post-signature.png") });
         }
 
-        // ---- and only now is publishing on offer at all
-        await Expect(page.Locator("[data-testid='post-publish']")).ToHaveTextAsync("Publish now");
+        // ---- approved for a later time, it is NOT offered "Publish now": the approval signed that time
+        await Expect(page.Locator("[data-testid='post-publish']")).ToHaveCountAsync(0);
+
+        // To go sooner, the time is moved (a recorded decision); then publishing is on offer.
+        await page.FillAsync("[data-testid='post-publish-at']", "2026-01-01T09:00");
+        await Expect(page.Locator("[data-testid='post-status']")).ToHaveTextAsync("Approved");
+        await Expect(page.Locator("[data-testid='post-publish']")).ToHaveTextAsync("Publish");
         await page.ClickAsync("[data-testid='post-publish']");
         await Expect(page.Locator("[data-testid='post-status']")).ToHaveTextAsync("Published");
         await Expect(signature).ToContainTextAsync("Signed by ");

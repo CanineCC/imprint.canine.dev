@@ -262,6 +262,39 @@ public sealed class PostReviewSliceTests
         Assert.False(post.IsDueAt(September.AddYears(1), siteRequiresReview: true));
     }
 
+    [Fact]
+    public async Task A_post_approved_with_a_later_go_live_time_is_never_published_before_it()
+    {
+        // Incident 2026-12-17: two posts approved to go live "tomorrow" were live within a minute. Whatever
+        // the editor's date box did, the store must not let an approved post out before its approved time:
+        // not by the Publish command, and not by the scheduler.
+        await using var host = NewHost();
+        var (site, id) = await NewPost(host);
+        await host.Ok(new SetSiteReviewer(site, "Lasse", "lasse@example.com"));
+        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
+
+        await host.Ok(new SubmitPostForReview(id, En, null, null));
+        await host.Ok(new ApprovePostReview(id, tomorrow));
+        await host.CatchUp();
+
+        var error = await host.Fails(new PublishPost(id, En));
+        await host.CatchUp();
+
+        Assert.Contains("approved to go live", error, StringComparison.Ordinal);
+        var post = host.Get<PostList>().Get(id)!;
+        Assert.Null(post.PublishedAt);
+        Assert.Equal(tomorrow, post.PublishAt);
+        Assert.Equal(PostStatus.Scheduled, post.StatusAt(DateTimeOffset.UtcNow, siteRequiresReview: true));
+        Assert.False(post.IsDueAt(DateTimeOffset.UtcNow, siteRequiresReview: true));
+        Assert.True(post.IsDueAt(tomorrow.AddSeconds(1), siteRequiresReview: true));
+
+        // Moving the time is the way to publish sooner: a recorded decision, after which it may go.
+        await host.Ok(new SchedulePost(id, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        await host.Ok(new PublishPost(id, En));
+        await host.CatchUp();
+        Assert.NotNull(host.Get<PostList>().Get(id)!.PublishedAt);
+    }
+
     private static AuthoringTestHost NewHost() =>
         new(services => services.AddSingleton<IWidgetCatalog>(new FakeWidgetCatalog()));
 

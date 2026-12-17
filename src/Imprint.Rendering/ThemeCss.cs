@@ -73,7 +73,7 @@ public static class ThemeCss
     /// ★ Every site used to carry every product's rules in the marketing sheet, so each new product look
     /// spent the stylesheet budget of every other site, and Assert's tipped it over.
     /// </summary>
-    public static string SiteCss(string siteName) => SiteSheets.GetOrAdd(SiteSlug(siteName), slug =>
+    public static string SiteCss(string siteName) => SiteSheets.GetOrAdd(LookSlug(siteName), slug =>
     {
         using var stream = typeof(ThemeCss).Assembly.GetManifestResourceStream($"Imprint.Rendering.styles.imprint-site-{slug}.css");
         if (stream is null)
@@ -105,6 +105,35 @@ public static class ThemeCss
         }
 
         return faces;
+    }
+
+    /// <summary>
+    /// Sites that wear ANOTHER site's look, by slug: the site's own sheet is the named site's sheet, its faces are
+    /// that site's faces, and its body carries that site's hook as well as its own. A look is still keyed per site
+    /// (one sheet per product); this lets a product that wears a sibling's kit take it whole instead of from a
+    /// copy that would drift. The Canine Code Linter wears the Canine Code Analyzer's kit (brand source,
+    /// docs/design/brand/ in kennel.canine.dev, 2026-12-17).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> WornLooks = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["caninecodelinter"] = "caninecodeanalyzer",
+    };
+
+    /// <summary>The slug of the look a site wears: its own, or the one it wears (see <see cref="WornLooks"/>).
+    /// It names the site's sheet (imprint-site-{look}.css) and its fonts (FontAssets.ForSite).</summary>
+    public static string LookSlug(string siteName)
+    {
+        var own = SiteSlug(siteName);
+        return WornLooks.TryGetValue(own, out var look) ? look : own;
+    }
+
+    /// <summary>The body's site hooks: <c>ip-site-{slug}</c>, and <c>ip-site-{look}</c> after it when the site wears
+    /// another site's look, so that look's rules apply here and a rule of the site's own can still be keyed to it.</summary>
+    public static string SiteClasses(string siteName)
+    {
+        var own = SiteSlug(siteName);
+        var look = LookSlug(siteName);
+        return look == own ? $"ip-site-{own}" : $"ip-site-{own} ip-site-{look}";
     }
 
     /// <summary>The site as a CSS hook and file name: "Canine Code Analyzer" becomes <c>caninecodeanalyzer</c>.</summary>

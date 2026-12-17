@@ -4,10 +4,14 @@
    it and a code sample containing "<script>" is a code sample, not a script. The markup is
    written on one line because <pre> preserves whitespace — a prettier template would put a
    newline inside the element and change the published bytes. JSON and YAML keys and
-   punctuation come out wrapped in a marking span (CodeMarks); the text inside stays content. *@
-<pre class="ip-code" @attributes="NodeAttributes"><code class="@LanguageClass">@Runs</code></pre>
+   punctuation come out wrapped in a marking span (CodeMarks); the text inside stays content.
+   tabindex="0": a long line scrolls inside the block, and a keyboard can only scroll a box it can reach
+   (axe scrollable-region-focusable); focusable, so it is a named region. *@
+<pre class="ip-code" tabindex="0" role="region" aria-label="@RegionName" @attributes="NodeAttributes"><code class="@LanguageClass">@Runs</code></pre>
 
 @code {
+  private string RegionName => LanguageClass is null ? "Code" : $"Code, {Node.Language}";
+
   private string? LanguageClass =>
     CodeNode.IsValidLanguage(Node.Language) && Node.Language is { Length: > 0 } lang ? $"language-{lang}" : null;
 

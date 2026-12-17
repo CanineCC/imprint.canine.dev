@@ -307,6 +307,17 @@ public sealed class Post : AggregateRoot
             throw new DomainException($"This post is on hold ({held}). Lift the hold before it can go live.");
         }
 
+        // An approval signs the words AND the go-live time the reviewer settled on. Publishing such a post
+        // before that time would overrule the signature, so it is refused; going out sooner is a decision of
+        // its own (move the time, SetPublishDate), which the log then records. Incident 2026-12-17: two posts
+        // approved for "tomorrow" in the editor were live a minute later through the Publish button.
+        if (!IsPublished && IsApproved && PublishAt is { } approvedFor && approvedFor > at)
+        {
+            throw new DomainException(
+                $"This post was approved to go live {EditorialTime.ForAuthor(approvedFor)} ({EditorialTime.Zone.Id}). " +
+                "It goes out by itself then; to publish it sooner, move the go-live time first.");
+        }
+
         EnsureRenderable(locale);
 
         // Raised on EVERY publish, including a re-publish after an edit — the event is what

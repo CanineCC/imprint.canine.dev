@@ -17,6 +17,18 @@ public sealed class CodeViewTests
     private static CodeNode Code(string text, string? language = null) =>
         new() { Id = NodeId.New(), Text = text, Language = language };
 
+    [Theory]
+    [InlineData(null, "Code")]
+    [InlineData("json", "Code, json")]
+    public async Task A_code_block_is_a_named_region_a_keyboard_can_reach(string? language, string name)
+    {
+        // axe scrollable-region-focusable: a long line scrolls inside the block, and only a box that takes focus
+        // can be scrolled from the keyboard. Focusable, so named.
+        var html = await RenderHarness.RenderNode(Static, Code("{\"a\": 1}", language));
+
+        Assert.Contains($"<pre class=\"ip-code\" tabindex=\"0\" role=\"region\" aria-label=\"{name}\"", html, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Code_containing_markup_is_escaped_not_executed()
     {

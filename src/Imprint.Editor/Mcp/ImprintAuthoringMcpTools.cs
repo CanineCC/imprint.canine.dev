@@ -68,6 +68,8 @@ using UntagAssetCmd = Imprint.Authoring.Features.Assets.UntagAsset.UntagAsset;
 using UploadAssetCmd = Imprint.Authoring.Features.Assets.UploadAsset.UploadAsset;
 using UploadAssetDarkVariantCmd = Imprint.Authoring.Features.Assets.UploadAssetDarkVariant.UploadAssetDarkVariant;
 using SetPostLinkedInCmd = Imprint.Authoring.Features.Posts.SetPostLinkedIn.SetPostLinkedIn;
+using SchedulePostCmd = Imprint.Authoring.Features.Posts.SchedulePost.SchedulePost;
+using UnpublishPostCmd = Imprint.Authoring.Features.Posts.UnpublishPost.UnpublishPost;
 using SetSiteLinkedInSendersCmd = Imprint.Authoring.Features.Sites.SetSiteLinkedInSenders.SetSiteLinkedInSenders;
 
 namespace Imprint.Editor.Mcp;
@@ -1485,6 +1487,22 @@ public sealed class ImprintAuthoringMcpTools
     private static List<object> ReviewersOf(SiteOverview sites, SiteId sid) =>
         [.. (sites.Get(sid)?.Reviewers ?? []).Select(r => (object)new { name = r.Name, email = r.Email })];
 
+    /// <summary>
+    /// <see cref="TryInstant"/>, refusing a time that names no offset: "2026-12-18T09:00" would be read in the
+    /// server's zone, and a go-live time is exactly where an hour's guess puts a post out before it was meant to.
+    /// </summary>
+    private static bool TryInstantWithOffset(string? text, out DateTimeOffset? instant)
+    {
+        instant = null;
+        if (!string.IsNullOrWhiteSpace(text)
+            && !System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}(:?\d{2})?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        {
+            return false;
+        }
+
+        return TryInstant(text, out instant);
+    }
+
     private static bool TryInstant(string? text, out DateTimeOffset? instant)
     {
         instant = null;
@@ -1678,6 +1696,33 @@ public sealed class ImprintAuthoringMcpTools
     {
         if (!TryPageId(pageId, out var pid)) return Fail("invalid pageId");
         return await Dispatch(dispatcher, config, new UnpublishPageCmd(pid), ct, () => new { ok = true, pageId = pid.Compact, published = false });
+    }
+
+    [McpServerTool(Name = "schedule_post_publish")]
+    [Description("Set, move or cancel ONE post's go-live time, like schedule_page_publish for a page: an absolute instant WITH its offset (e.g. 2026-12-18T09:00:00+01:00), or omit it to cancel ('to be decided', which never means now). The scheduler publishes the post by itself when the time comes, through the same command as the editor's Publish button. On a site with a reviewer it goes out only once approved; an approved post is never published before its go-live time, so moving the time is how an approved post goes sooner or later. Returns the post as list_posts shows it.")]
+    public static async Task<object> SchedulePostPublish(
+        [Description("The post id.")] string postId,
+        [Description("When it goes live, ISO 8601 with offset; omit to cancel the schedule.")] string? publishAt,
+        ICommandDispatcher dispatcher, IConfiguration config, PostList posts, CancellationToken ct = default)
+    {
+        if (!AuthoringApi.TryPostIdPublic(postId, out var pid)) return Fail("invalid postId");
+        if (posts.Get(pid) is null) return Fail("unknown post");
+        if (!TryInstantWithOffset(publishAt, out var at))
+            return Fail($"'{publishAt}' is not an ISO 8601 instant with an offset (e.g. 2026-12-18T09:00:00+01:00)");
+        return await Dispatch(dispatcher, config, new SchedulePostCmd(pid, at), ct,
+            () => new { ok = true, postId = pid.Compact, publishAt = at, cancelled = at is null });
+    }
+
+    [McpServerTool(Name = "unpublish_post")]
+    [Description("Unpublish ONE post, like unpublish_page for a page: it leaves the site (its page, the index, the feed and llms.txt drop it on the next publish) while the draft, its approval and its history are kept, so it can be published again. Use for a post that went live before it was meant to; set a new go-live time with schedule_post_publish to send it out again on its own.")]
+    public static async Task<object> UnpublishPost(
+        [Description("The post id.")] string postId,
+        ICommandDispatcher dispatcher, IConfiguration config, PostList posts, CancellationToken ct = default)
+    {
+        if (!AuthoringApi.TryPostIdPublic(postId, out var pid)) return Fail("invalid postId");
+        if (posts.Get(pid) is null) return Fail("unknown post");
+        return await Dispatch(dispatcher, config, new UnpublishPostCmd(pid), ct,
+            () => new { ok = true, postId = pid.Compact, published = false });
     }
 
     [McpServerTool(Name = "upsert_syndicated_page")]
