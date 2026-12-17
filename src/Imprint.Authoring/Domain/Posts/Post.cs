@@ -89,6 +89,19 @@ public sealed class Post : AggregateRoot
     /// versions were recorded.</summary>
     public string? PublishedSha256 { get; private set; }
 
+    /// <summary>
+    /// Whether the post is live and its draft's words are not the words that are live (an edit since the last
+    /// publish). A live post published before versions were recorded counts as changed: nothing says otherwise.
+    /// </summary>
+    public bool HasChangesSinceLive => IsPublished && BodySha256(Body) != PublishedSha256;
+
+    /// <summary>
+    /// Whether the standing approval signs exactly the draft's words. On a live post an edit does not lapse the
+    /// approval (it still names the words that went out), so "approved" alone does not say the DRAFT was
+    /// approved; the hash does.
+    /// </summary>
+    public bool DraftIsApproved => IsApproved && ApprovedSha256 == BodySha256(Body);
+
     /// <summary>LinkedIn's limit on a post's text.</summary>
     public const int MaxLinkedInLength = 3_000;
 
@@ -176,6 +189,8 @@ public sealed class Post : AggregateRoot
 
         // Sign-off is on words, not on a post. Editing after approval withdraws it — otherwise
         // "approved" could be obtained on a mild draft and spent on something else entirely.
+        // On a live post the approval stays: it names words that went out, and the edit is a change the
+        // approval's hash no longer covers (DraftIsApproved), which publishing checks.
         if (Review is PostReview.Approved && !IsPublished)
         {
             Raise(new PostApprovalLapsed());
@@ -201,13 +216,18 @@ public sealed class Post : AggregateRoot
     /// Hands the post to the reviewer, with a proposed date the reviewer may overrule.
     /// The body is vetted here with the same conversion the publisher demands: sending prose
     /// that cannot be rendered wastes the reviewer's pass, and they would have no way to tell.
+    /// <para>A live post can be submitted when its words have changed since they went out: the changes are
+    /// reviewed while the live version stays exactly as it is, and go out when the approved words are
+    /// published. With no changed words there is nothing to review; live words are signed where they stand
+    /// (<see cref="SignPublished"/>).</para>
     /// </summary>
     public void SubmitForReview(Locale locale, DateTimeOffset? proposedPublishAt, string? note = null)
     {
         EnsureNotDeleted();
-        if (IsPublished)
+        if (IsPublished && !HasChangesSinceLive)
         {
-            throw new DomainException("This post is already live — unpublish it before sending it back for review.");
+            throw new DomainException(
+                "These words are already live, so there are no changes to review. The reviewer can sign the live words instead.");
         }
 
         if (Review is PostReview.Pending)
@@ -311,7 +331,8 @@ public sealed class Post : AggregateRoot
         // before that time would overrule the signature, so it is refused; going out sooner is a decision of
         // its own (move the time, SetPublishDate), which the log then records. Incident 2026-12-17: two posts
         // approved for "tomorrow" in the editor were live a minute later through the Publish button.
-        if (!IsPublished && IsApproved && PublishAt is { } approvedFor && approvedFor > at)
+        // The same holds for approved CHANGES to a live post: the live version stays until the approved time.
+        if ((!IsPublished || (HasChangesSinceLive && DraftIsApproved)) && IsApproved && PublishAt is { } approvedFor && approvedFor > at)
         {
             throw new DomainException(
                 $"This post was approved to go live {EditorialTime.ForAuthor(approvedFor)} ({EditorialTime.Zone.Id}). " +

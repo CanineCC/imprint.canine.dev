@@ -34,6 +34,16 @@ public sealed class PublishPostHandler(IAggregateStore store, IWidgetCatalog wid
                 "this post before it can go live. Send it for review instead.");
         }
 
+        // A live post is under the same gate for its WORDS: sign-off is on words, so changed words go out only
+        // when an approval covers exactly them. Republishing words that are already live (a title fixed, a
+        // stale render refreshed) puts nothing unreviewed in front of a reader, so it passes.
+        if (site.HasReviewer && post.HasChangesSinceLive && !post.DraftIsApproved)
+        {
+            return Result.Fail(
+                $"'{site.Name}' publishes through review: {site.ReviewerLabels("or")} has to approve " +
+                "these changes before they go live. Send them for review instead; the live article stays as it is meanwhile.");
+        }
+
         // The widget half of "can this be published", checked HERE because the catalog is a
         // slice concern — the aggregate is manifest-blind exactly like the Page aggregate is
         // (see IWidgetCatalog). A post whose island the browser would never upgrade is not a

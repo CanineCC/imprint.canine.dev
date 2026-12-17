@@ -82,7 +82,7 @@ else
                    the two only diverge while the reviewer holds it. Offering Publish on a site
                    that publishes through review would be offering something the command refuses,
                    which is how a workflow teaches people to distrust its buttons. *@
-                @if (_status == PostStatus.InReview && _isReviewer)
+                @if (InReview && _isReviewer)
                 {
                     @* Approve takes whatever is in the date box, which is how "change the date
                        to your liking" happens without a second control. *@
@@ -98,9 +98,10 @@ else
                 }
                 else if (_status == PostStatus.Published)
                 {
-                    @* Live without a signature (published before signatures, or a copy of words approved
-                       elsewhere): the reviewer signs the live words where they stand. *@
-                    @if (_isReviewer && _signature is null)
+                    @* Live without a signature over the live words (published before signatures, a copy of words
+                       approved elsewhere, or changed words published unsigned): the reviewer signs them where they
+                       stand. Post.SignPublished replaces a signature that names other words. *@
+                    @if (_isReviewer && LiveWordsUnsigned)
                     {
                         <button type="button" class="ed-btn ed-btn-primary" data-testid="post-sign"
                                 title="Sign the words that are live, with your login" @onclick="Sign">Sign</button>
@@ -108,12 +109,29 @@ else
                     <button type="button" class="ed-btn" data-testid="post-unpublish"
                             @onclick="Unpublish">Unpublish</button>
                 }
-                else if (_status == PostStatus.InReview)
+                else if (InReview)
                 {
                     <button type="button" class="ed-btn" data-testid="post-submit-review" disabled
                             title="@($"{Reviewer} has it")">With @Reviewer</button>
                 }
-                else if (Recipients is { } recipients && _status is not (PostStatus.Approved or PostStatus.Scheduled))
+                else if (Recipients is not null && WordsChangedSinceLive)
+                {
+                    @* Changed words on a live post go through the reviewer like any words, while the live version
+                       stays as it is; approved, they go out with "Publish changes" (or by themselves at a future
+                       approved time, which the status line says). Owner, 2026-12-17. *@
+                    @if (!ChangesApproved)
+                    {
+                        <button type="button" class="ed-btn ed-btn-primary" data-testid="post-submit-review"
+                                title="@($"Send the changes to {Recipients} for review; the live article stays as it is")"
+                                @onclick="SubmitForReview">Send for review</button>
+                    }
+                    else if (_hold is null && !IsFuture)
+                    {
+                        <button type="button" class="ed-btn ed-btn-primary" data-testid="post-publish"
+                                title="Put the approved changes live" @onclick="Publish">Publish changes</button>
+                    }
+                }
+                else if (Recipients is { } recipients && _status is not (PostStatus.Approved or PostStatus.Scheduled or PostStatus.Modified))
                 {
                     <button type="button" class="ed-btn ed-btn-primary" data-testid="post-submit-review"
                             title="@($"Send to {recipients} for public relations review")"
@@ -473,11 +491,64 @@ else
             $"Publishes by itself{Scheduled()}.",
         PostStatus.Published when _publishAt is not null =>
             $"Live{Scheduled(" since ")}.",
+        PostStatus.Modified when _review == PostReview.Pending && Reviewer is { } who =>
+            $"The changes are with {who} for review. The live article stays as it is until they are approved and published.",
+        PostStatus.Modified when _review == PostReview.ChangesRequested =>
+            $"The changes were sent back{(SentBackBy is { } who ? $" by {who}" : "")}: {_reviewNote}",
+        PostStatus.Modified when ChangesApproved && IsFuture =>
+            $"The changes are approved and go live by themselves{Scheduled()}.",
+        PostStatus.Modified when ChangesApproved =>
+            _publishAt is null
+                ? "The changes are approved. Publish changes puts them live."
+                : "The changes are approved and go live by themselves within a minute, or now with Publish changes.",
         _ => null,
     };
 
     private PostSignature? _signature;
     private string? _hold;
+
+    /// <summary>The sha256 of the words that are live; null when not live or published before versions were recorded.</summary>
+    private string? _liveSha;
+
+    /// <summary>A post with the reviewer, live or not: the chip says "Unpublished changes" for a live one (live
+    /// beats everything, see PostSummary.StatusAt), but the buttons are the review's.</summary>
+    private bool InReview => _status == PostStatus.InReview || (_status == PostStatus.Modified && _review == PostReview.Pending);
+
+    private string? _draftShaOf;
+    private string? _draftSha;
+
+    /// <summary>The sha256 of the draft as it stands on screen (the words a submit or publish flushes first),
+    /// computed once per change of the text: the button row asks on every render.</summary>
+    private string? DraftSha
+    {
+        get
+        {
+            if (_post is null)
+            {
+                return null;
+            }
+
+            if (!ReferenceEquals(_draftShaOf, _body))
+            {
+                _draftShaOf = _body;
+                _draftSha = Post.BodySha256(_post.Body.With(_locale, _body));
+            }
+
+            return _draftSha;
+        }
+    }
+
+    /// <summary>A live post whose words differ from the live ones: what the reviewer must clear before they go
+    /// out (the same test as Post.HasChangesSinceLive, which the store applies).</summary>
+    private bool WordsChangedSinceLive => _status == PostStatus.Modified && (_liveSha is null || DraftSha != _liveSha);
+
+    /// <summary>The standing approval signs exactly the words on screen.</summary>
+    private bool ChangesApproved => _review == PostReview.Approved && _signature?.Sha256 is { } signed && signed == DraftSha;
+
+    /// <summary>The live words carry no signature over THEM: none at all, or one that names other words. A
+    /// signature from before hashes were recorded cannot be compared, and is left standing.</summary>
+    private bool LiveWordsUnsigned =>
+        _signature is null || (_signature.Sha256 is { } signed && _liveSha is { } live && signed != live);
 
     /// <summary>The reason as a sentence: authors end theirs with a full stop or they do not.</summary>
     private static string Sentence(string text) => text.EndsWith('.') || text.EndsWith('!') || text.EndsWith('?') ? text : text + ".";
@@ -490,7 +561,9 @@ else
           + (signed.Revision is { } revision && signed.Sha256 is { } sha
               ? $": revision {revision}, sha256 {sha[..12]}"
               : ": signed before revisions were recorded")
-          + (_status == PostStatus.Modified ? ". The changes since are not signed." : ".")
+          + (_status != PostStatus.Modified ? "."
+              : ChangesApproved ? ". It signs the changes, which are not live yet."
+              : ". The changes since are not signed.")
         : null;
 
     private string Scheduled(string prefix = " on ") =>
@@ -588,7 +661,9 @@ else
         {
             Toasts.Show(box.At is { } at
                 ? $"Approved — it goes live {EditorialTime.ForAuthor(at)}."
-                : "Approved. It waits until a date is set.");
+                : _post?.IsPublished == true
+                    ? "Approved. Publish changes puts them live."
+                    : "Approved. It waits until a date is set.");
             ApplyPost(await Store.LoadOrDefault<Post>(_id.Stream) ?? _post!);
         }
     }
@@ -1120,6 +1195,10 @@ else
         _status = summary?.StatusAt(DateTimeOffset.UtcNow, Reviewer is not null) ?? PostStatus.Draft;
         _signature = summary?.Signature;
         _hold = summary?.Hold;
+        _liveSha = summary?.LiveSha256;
+        // The review state from the read model, which another circuit's approval reaches; the aggregate copy
+        // ApplyPost took is only as fresh as this screen's last command.
+        _review = summary?.Review ?? _review;
     }
 
     private void OnChanged() => _ = InvokeAsync(() =>

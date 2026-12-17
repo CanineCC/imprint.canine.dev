@@ -25,6 +25,11 @@ public sealed class PostReviewTests
     /// <summary>sha256 of "en\n# Hello\n\nProse.\n\0": the default body, in the canonical form.</summary>
     private const string BodySha = "e32ca9e3653bb5adc50c1901415438988ba26fea4ba1e410120aa731991fadca";
 
+    /// <summary>A second set of words, edited on a live post.</summary>
+    private const string Changed = "# Hello\n\nProse, edited after it went live.\n";
+
+    private static readonly string ChangedSha = Post.BodySha256(LocalizedText.Of(En, Changed));
+
     // ------------------------------------------------------------------- submit
 
     [Fact]
@@ -64,12 +69,86 @@ public sealed class PostReviewTests
             .When(post => post.SubmitForReview(En, null))
             .ThenFails("already with the reviewer");
 
+    // Sign-off is on words. A live post whose draft is what is live has nothing new to review: the reviewer
+    // signs the live words where they stand (SignPublished) instead.
     [Fact]
-    public void SubmitForReview_of_a_live_post_is_rejected() =>
+    public void SubmitForReview_of_a_live_post_with_no_changed_words_is_rejected() =>
         AggregateSpec.For<Post>()
-            .Given(Created(), Body(), new PostPublished(September))
+            .Given(Created(), Body(), new PostPublished(September, 1, BodySha))
             .When(post => post.SubmitForReview(En, null))
             .ThenFails("already live");
+
+    // Owner, 2026-12-17: edited words on a live post had no way to be reviewed short of taking the article
+    // offline. The changes go to the reviewer while the live version stays exactly as it is.
+    [Fact]
+    public void SubmitForReview_of_a_live_post_with_changed_words_hands_the_changes_over_and_stays_live()
+    {
+        var outcome = AggregateSpec.For<Post>()
+            .Given(Created(), Body(), new PostPublished(September, 1, BodySha), Body(Changed))
+            .When(post => post.SubmitForReview(En, null));
+
+        outcome.ThenRaised(new PostSubmittedForReview(null, null));
+        Assert.Equal(PostReview.Pending, outcome.Aggregate.Review);
+        Assert.True(outcome.Aggregate.IsPublished);
+        Assert.Equal(BodySha, outcome.Aggregate.PublishedSha256);
+        Assert.Equal(September, outcome.Aggregate.PublishedAt);
+    }
+
+    [Fact]
+    public void Live_changes_in_review_cannot_be_published_out_from_under_the_reviewer() =>
+        AggregateSpec.For<Post>()
+            .Given(Created(), Body(), new PostPublished(September, 1, BodySha), Body(Changed),
+                new PostSubmittedForReview(null, null))
+            .When(post => post.Publish(En, October))
+            .ThenFails("with the reviewer");
+
+    [Fact]
+    public void Approving_live_changes_signs_the_draft_words_not_the_live_ones()
+    {
+        var outcome = AggregateSpec.For<Post>()
+            .Given(Created(), Body(), new PostPublished(September, 1, BodySha), Body(Changed),
+                new PostSubmittedForReview(null, null))
+            .When(post => post.ApproveReview(null));
+
+        outcome.ThenRaised(new PostReviewApproved(null, 2, ChangedSha));
+        Assert.True(outcome.Aggregate.DraftIsApproved);
+        Assert.True(outcome.Aggregate.HasChangesSinceLive);
+        Assert.Equal(BodySha, outcome.Aggregate.PublishedSha256);
+    }
+
+    [Fact]
+    public void Publishing_approved_live_changes_is_the_next_version_and_keeps_the_first_date()
+    {
+        var outcome = AggregateSpec.For<Post>()
+            .Given(Created(), Body(), new PostPublished(September, 1, BodySha), Body(Changed),
+                new PostSubmittedForReview(null, null), new PostReviewApproved(null, 2, ChangedSha))
+            .When(post => post.Publish(En, October));
+
+        outcome.ThenRaised(new PostPublished(October, 2, ChangedSha));
+        Assert.Equal(September, outcome.Aggregate.PublishedAt);
+        Assert.False(outcome.Aggregate.HasChangesSinceLive);
+    }
+
+    [Fact]
+    public void Live_changes_approved_for_a_later_time_are_not_published_before_it() =>
+        // The same rule as a first publish: the approval signed the time as well as the words.
+        AggregateSpec.For<Post>()
+            .Given(Created(), Body(), new PostPublished(September, 1, BodySha), Body(Changed),
+                new PostSubmittedForReview(null, null), new PostReviewApproved(October, 2, ChangedSha))
+            .When(post => post.Publish(En, October.AddDays(-1)))
+            .ThenFails("approved to go live");
+
+    [Fact]
+    public void An_edit_after_live_changes_were_approved_leaves_the_new_words_unapproved()
+    {
+        var outcome = AggregateSpec.For<Post>()
+            .Given(Created(), Body(), new PostPublished(September, 1, BodySha), Body(Changed),
+                new PostSubmittedForReview(null, null), new PostReviewApproved(null, 2, ChangedSha))
+            .When(post => post.ChangeBody(En, "# Hello\n\nYet another sentence.\n"));
+
+        Assert.False(outcome.Aggregate.DraftIsApproved);
+        Assert.True(outcome.Aggregate.HasChangesSinceLive);
+    }
 
     // ------------------------------------------------------------------ approve
 

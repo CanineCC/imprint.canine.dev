@@ -42,6 +42,10 @@ public sealed record PostSignature(
 /// <param name="PublishedAt">When it first went live; null while it is a draft. This is the
 /// instant the listing sorts by and a reader cites — deliberately not <paramref name="UpdatedAt"/>,
 /// which moves every time somebody fixes a typo.</param>
+/// <param name="LiveSha256">The sha256 of the words that are live (<see cref="Post.BodySha256"/>); null while it is
+/// not live, or when it went out before versions were recorded.</param>
+/// <param name="ApprovedChangesWaiting">A live post whose changed words a reviewer approved and that are not live
+/// yet: they go out when published, or by themselves at the approved time.</param>
 public sealed record PostSummary(
     PostId Id,
     SiteId SiteId,
@@ -59,7 +63,9 @@ public sealed record PostSummary(
     string? Kind = null,
     IReadOnlyList<string>? Products = null,
     string? LinkedInText = null,
-    string? LinkedInSender = null)
+    string? LinkedInSender = null,
+    string? LiveSha256 = null,
+    bool ApprovedChangesWaiting = false)
 {
     /// <summary>The products the article is about, in canonical order; empty, never null, when none is named.</summary>
     public IReadOnlyList<string> Products { get; init; } = Products ?? [];
@@ -91,9 +97,11 @@ public sealed record PostSummary(
 
     public bool IsLive => PublishedAt is not null;
 
-    /// <summary>Ready to go out on its own, with no further human step — what the scheduler looks for.</summary>
+    /// <summary>Ready to go out on its own, with no further human step — what the scheduler looks for. A live
+    /// post is due only with approved changes waiting (ApprovedChangesWaiting): its words
+    /// already out are never republished on a timer.</summary>
     public bool IsDueAt(DateTimeOffset now, bool siteRequiresReview) =>
-        !IsLive
+        (!IsLive || ApprovedChangesWaiting)
         && PublishAt is { } at
         && at <= now
         && Hold is null
@@ -123,7 +131,9 @@ public sealed class PostList : ReadModel
         string? Kind = null,
         IReadOnlyList<string>? Products = null,
         string? LinkedInText = null,
-        string? LinkedInSender = null);
+        string? LinkedInSender = null,
+        string? LiveSha256 = null,
+        bool ApprovedChangesWaiting = false);
 
     private readonly Dictionary<PostId, Entry> _posts = [];
 
@@ -196,8 +206,16 @@ public sealed class PostList : ReadModel
             {
                 PublishedAt = entry.PublishedAt ?? published.PublishedAt,
                 PublishedVersion = @event.StreamVersion,
+                LiveSha256 = published.Sha256,
+                ApprovedChangesWaiting = false,
             },
-            PostUnpublished => entry with { PublishedAt = null, PublishedVersion = null },
+            PostUnpublished => entry with
+            {
+                PublishedAt = null, PublishedVersion = null, LiveSha256 = null, ApprovedChangesWaiting = false,
+            },
+            // Any edit leaves approved changes no longer what the draft holds: the approval's hash covers the
+            // words it saw, so the changes are not due until they are approved again.
+            PostBodyChanged => entry with { ApprovedChangesWaiting = false },
             PostPublishDateSet dated => entry with { PublishAt = dated.PublishAt },
             PostSubmittedForReview submitted => entry with
             {
@@ -205,13 +223,18 @@ public sealed class PostList : ReadModel
                 PublishAt = submitted.ProposedPublishAt,
                 ReviewNote = submitted.Note,
                 Signature = null,
+                ApprovedChangesWaiting = false,
             },
             // The signer is the event's actor: the projection, not the aggregate, sees metadata. A signature on a
             // live article whose words are current (Post.SignPublished) changes nothing that is live, so it does
             // not make the article Modified.
+            // Approved words on a live post that are not the live words are changes waiting to go out (see
+            // IsDueAt); a signature over the live words themselves is not.
             PostReviewApproved approved => entry with
             {
                 PublishedVersion = liveWasCurrent ? @event.StreamVersion : entry.PublishedVersion,
+                ApprovedChangesWaiting = entry.PublishedAt is not null && approved.Sha256 is { } signed
+                    && signed != entry.LiveSha256,
                 Review = PostReview.Approved,
                 PublishAt = approved.PublishAt,
                 ReviewNote = null,
@@ -224,8 +247,9 @@ public sealed class PostList : ReadModel
                 Review = PostReview.ChangesRequested,
                 ReviewNote = sentBack.Reason,
                 Signature = null,
+                ApprovedChangesWaiting = false,
             },
-            PostApprovalLapsed => entry with { Review = PostReview.None, Signature = null },
+            PostApprovalLapsed => entry with { Review = PostReview.None, Signature = null, ApprovedChangesWaiting = false },
             PostHoldSet held => entry with { Hold = held.Reason },
             PostClassified classified => entry with { Kind = classified.Kind, Products = classified.Products },
             PostLinkedInChanged linkedIn => entry with { LinkedInText = linkedIn.Text, LinkedInSender = linkedIn.Sender },
@@ -248,5 +272,6 @@ public sealed class PostList : ReadModel
     private static PostSummary Summarize(PostId id, Entry entry) =>
         new(id, entry.SiteId, entry.Slug, entry.Title, entry.PublishedAt, entry.Version, entry.PublishedVersion,
             entry.UpdatedAt, entry.Review, entry.PublishAt, entry.ReviewNote, entry.Signature, entry.Hold,
-            entry.Kind, entry.Products ?? [], entry.LinkedInText, entry.LinkedInSender);
+            entry.Kind, entry.Products ?? [], entry.LinkedInText, entry.LinkedInSender, entry.LiveSha256,
+            entry.ApprovedChangesWaiting);
 }

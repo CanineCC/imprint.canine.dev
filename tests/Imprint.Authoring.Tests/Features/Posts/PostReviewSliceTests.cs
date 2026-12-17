@@ -3,6 +3,7 @@ using Imprint.Authoring.Domain.Posts;
 using Imprint.Authoring.Features.Pages;
 using Imprint.Authoring.Features.Posts.ApprovePostReview;
 using Imprint.Authoring.Features.Posts.ChangePostBody;
+using Imprint.Authoring.Features.Posts.ChangePostTitle;
 using Imprint.Authoring.Features.Posts.CreatePost;
 using Imprint.Authoring.Features.Posts.HoldPost;
 using Imprint.Authoring.Features.Posts.PublishPost;
@@ -294,6 +295,125 @@ public sealed class PostReviewSliceTests
         await host.CatchUp();
         Assert.NotNull(host.Get<PostList>().Get(id)!.PublishedAt);
     }
+
+    // ------------------------------------------------------- live posts, edited
+
+    // Owner, 2026-12-17: a live post whose words were edited showed "Send for review", which then failed
+    // ("already live"), while Publish let the edited words out with no review at all. Sign-off is on words:
+    // the changes go through the reviewer and the live version stays as it is until they are published.
+    [Fact]
+    public async Task Changed_words_on_a_live_post_go_through_review_while_the_live_version_stays()
+    {
+        await using var host = NewHost();
+        var (site, id) = await NewPost(host);
+        await host.Ok(new PublishPost(id, En));
+        await host.Ok(new SetSiteReviewer(site, "Lasse", "lasse@example.com"));
+        await host.CatchUp();
+        var firstLive = host.Get<PublishedPosts>().Get(id)!;
+
+        await host.Ok(new ChangePostBody(id, En, Edited));
+        await host.Ok(new SubmitPostForReview(id, En, null, null));
+        await host.CatchUp();
+
+        // The live version is untouched while the reviewer has the changes.
+        Assert.Same(firstLive, host.Get<PublishedPosts>().Get(id));
+        Assert.Equal(PostReview.Pending, host.Get<PostList>().Get(id)!.Review);
+        Assert.Contains("Lasse", await host.Fails(new PublishPost(id, En)), StringComparison.Ordinal);
+
+        await host.Ok(new ApprovePostReview(id, null));
+        await host.CatchUp();
+        Assert.Same(firstLive, host.Get<PublishedPosts>().Get(id));
+
+        await host.Ok(new PublishPost(id, En));
+        await host.CatchUp();
+        var republished = host.Get<PublishedPosts>().Get(id)!;
+        Assert.Equal(Sha(Edited), republished.Sha256);
+        Assert.Equal(2, republished.Version);
+        Assert.Equal(firstLive.PublishedAt, republished.PublishedAt);
+        Assert.Equal(PostStatus.Published, host.Get<PostList>().Get(id)!.StatusAt(DateTimeOffset.UtcNow, true));
+    }
+
+    [Fact]
+    public async Task A_reviewed_site_refuses_to_republish_changed_words_nobody_approved()
+    {
+        await using var host = NewHost();
+        var (site, id) = await NewPost(host);
+        await host.Ok(new PublishPost(id, En));
+        await host.Ok(new SetSiteReviewer(site, "Lasse", "lasse@example.com"));
+        await host.Ok(new ChangePostBody(id, En, Edited));
+        await host.CatchUp();
+
+        var error = await host.Fails(new PublishPost(id, En));
+        await host.CatchUp();
+
+        Assert.Contains("Lasse", error, StringComparison.Ordinal);
+        Assert.Equal(Sha(Body), host.Get<PublishedPosts>().Get(id)!.Sha256);
+    }
+
+    [Fact]
+    public async Task Republishing_a_live_post_whose_words_did_not_change_needs_no_review()
+    {
+        await using var host = NewHost();
+        var (site, id) = await NewPost(host);
+        await host.Ok(new PublishPost(id, En));
+        await host.Ok(new SetSiteReviewer(site, "Lasse", "lasse@example.com"));
+        await host.Ok(new ChangePostTitle(id, En, "Hello again"));
+
+        await host.Ok(new PublishPost(id, En));
+    }
+
+    [Fact]
+    public async Task Words_edited_after_live_changes_were_approved_are_refused_until_approved_again()
+    {
+        await using var host = NewHost();
+        var (site, id) = await NewPost(host);
+        await host.Ok(new PublishPost(id, En));
+        await host.Ok(new SetSiteReviewer(site, "Lasse", "lasse@example.com"));
+        await host.Ok(new ChangePostBody(id, En, Edited));
+        await host.Ok(new SubmitPostForReview(id, En, null, null));
+        await host.Ok(new ApprovePostReview(id, null));
+
+        await host.Ok(new ChangePostBody(id, En, "# Hello\n\nA sentence the reviewer never saw.\n"));
+        await host.CatchUp();
+
+        Assert.Contains("Lasse", await host.Fails(new PublishPost(id, En)), StringComparison.Ordinal);
+        Assert.False(host.Get<PostList>().Get(id)!.IsDueAt(DateTimeOffset.UtcNow.AddDays(1), siteRequiresReview: true));
+    }
+
+    [Fact]
+    public async Task Live_changes_approved_for_a_time_go_out_by_themselves_then_and_not_before()
+    {
+        await using var host = NewHost();
+        var (site, id) = await NewPost(host);
+        await host.Ok(new PublishPost(id, En));
+        await host.Ok(new SetSiteReviewer(site, "Lasse", "lasse@example.com"));
+        await host.Ok(new ChangePostBody(id, En, Edited));
+        await host.Ok(new SubmitPostForReview(id, En, null, null));
+        await host.CatchUp();
+        Assert.False(host.Get<PostList>().Get(id)!.IsDueAt(DateTimeOffset.UtcNow.AddDays(2), siteRequiresReview: true));
+
+        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
+        await host.Ok(new ApprovePostReview(id, tomorrow));
+        await host.CatchUp();
+
+        Assert.Contains("approved to go live", await host.Fails(new PublishPost(id, En)), StringComparison.Ordinal);
+        var post = host.Get<PostList>().Get(id)!;
+        Assert.False(post.IsDueAt(DateTimeOffset.UtcNow, siteRequiresReview: true));
+        Assert.True(post.IsDueAt(tomorrow.AddSeconds(1), siteRequiresReview: true));
+
+        // Once published, the changes are live and nothing is due any more: the scheduler must not
+        // republish a live post every pass.
+        await host.Ok(new SchedulePost(id, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        await host.Ok(new PublishPost(id, En));
+        await host.CatchUp();
+        Assert.False(host.Get<PostList>().Get(id)!.IsDueAt(tomorrow.AddSeconds(1), siteRequiresReview: true));
+        Assert.Equal(Sha(Edited), host.Get<PublishedPosts>().Get(id)!.Sha256);
+    }
+
+    private const string Edited = "# Hello\n\nProse worth clearing, edited after it went live.\n";
+
+    private static string Sha(string markdown) =>
+        Post.BodySha256(Imprint.Authoring.Domain.LocalizedText.Of(new Locale(En), markdown));
 
     private static AuthoringTestHost NewHost() =>
         new(services => services.AddSingleton<IWidgetCatalog>(new FakeWidgetCatalog()));
