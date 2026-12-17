@@ -494,6 +494,9 @@ body.ip-page.ip-site-canine > main { flex: 1 0 auto; }
    stands beside the heading or as a band under the content. Nothing here applies until a page holds one.
    The pages are told apart by a section only that page has (#products, #story, #boilerplate, a document
    section), because several anchors (#people, #contact) mean different sections on different pages.
+   Colours that differ between light and dark are written with light-dark(), which follows the page's own colour
+   scheme and so the site's light/dark switch. They must never be put in a prefers-color-scheme query: that follows
+   the visitor's computer, and a visitor whose computer and switch disagree got pale words on paper (fixed 2026-12-17).
    Every selector starts at html body.ip-page so the block wins over the graphite rules above without
    !important on each line; where !important remains it answers one in the marketing sheet. */
 @font-face {
@@ -595,7 +598,7 @@ html body.ip-page.ip-site-canine main:has(#products) #open-to-read > .ip-stack >
 html body.ip-page.ip-site-canine main:has(#products) .ip-ap-cta > .ip-stack{align-items:flex-start;text-align:left !important}
 html body.ip-page.ip-site-canine main:has(#products) .ip-ap-cta > .ip-stack > h2{text-align:left !important;margin-inline:0 !important;align-self:flex-start !important;width:100%}
 html body.ip-page.ip-site-canine main:has(#products) .ip-ap-cta > .ip-stack > .ip-grid{justify-content:flex-start;align-self:flex-start}
-html body.ip-page.ip-site-canine main:has(#products) .ip-ap-cta > .ip-stack > .ip-prose.ip-prose{text-align:left;margin-inline:0}@media (prefers-color-scheme:dark){html body.ip-page.ip-site-canine main:has(#products) #one-measurement .ip-grid > .ip-stack{border-top-color:#f4c9d0 !important}}@media (max-width:767px){
+html body.ip-page.ip-site-canine main:has(#products) .ip-ap-cta > .ip-stack > .ip-prose.ip-prose{text-align:left;margin-inline:0}html body.ip-page.ip-site-canine main:has(#products) #one-measurement .ip-grid > .ip-stack{border-top-color:light-dark(#7a2e3a,#f4c9d0) !important}@media (max-width:767px){
 html body.ip-page.ip-site-canine main:has(#products) .ip-ap-hero > .ip-stack > h1{font-size:40px !important;line-height:1.05 !important;max-width:none}
 html body.ip-page.ip-site-canine main:has(#products) #one-measurement > .ip-stack, html body.ip-page.ip-site-canine main:has(#products) #open-to-read > .ip-stack, html body.ip-page.ip-site-canine main:has(#products) #people > .ip-stack{display:grid !important;grid-template-columns:minmax(0,1fr) !important;column-gap:0 !important}
 html body.ip-page.ip-site-canine main:has(#products) #one-measurement > .ip-stack > *, html body.ip-page.ip-site-canine main:has(#products) #open-to-read > .ip-stack > *, html body.ip-page.ip-site-canine main:has(#products) #people > .ip-stack > *{grid-column:1 !important;grid-row:auto !important;min-width:0}
@@ -669,11 +672,9 @@ html body.ip-page.ip-site-canine main:has(#story) #where-the-work-happens > .ip-
 html body.ip-page.ip-site-canine main:has(#story) #contact contact-form{padding:22px 18px !important}
 }
 
-@media (prefers-color-scheme:dark){
-html body.ip-page.ip-site-canine main:has(#story) #where-the-work-happens .ip-table-wrap{border-top-color:#f4c9d0 !important}
-html body.ip-page.ip-site-canine main:has(#story) #working-together .ip-grid > .ip-stack{border-top-color:#f4c9d0 !important}
-html body.ip-page.ip-site-canine main:has(#story) #contact contact-form{background:#161a20 !important;color:#e8ebef !important;--ink:#e8ebef;--ink-2:#c9ced6;--muted:#aab1bb;--heading:#fff;--accent-ink:#f4c9d0}
-}
+html body.ip-page.ip-site-canine main:has(#story) #where-the-work-happens .ip-table-wrap{border-top-color:light-dark(#7a2e3a,#f4c9d0) !important}
+html body.ip-page.ip-site-canine main:has(#story) #working-together .ip-grid > .ip-stack{border-top-color:light-dark(#7a2e3a,#f4c9d0) !important}
+html body.ip-page.ip-site-canine main:has(#story) #contact contact-form{background:light-dark(#fafafa,#161a20) !important;color:light-dark(#1b1f24,#e8ebef) !important;--ink:light-dark(#1b1f24,#e8ebef);--ink-2:light-dark(#3a4048,#c9ced6);--muted:light-dark(#5b626b,#aab1bb);--heading:light-dark(#1b1f24,#fff);--accent-ink:light-dark(#7a2e3a,#f4c9d0)}
 
 /* press */
 html body.ip-page.ip-site-canine main:has(#boilerplate) :is(h1,h2){font-stretch:106%}
@@ -737,14 +738,12 @@ html body.ip-page.ip-site-canine main:has(#boilerplate) #logos > .ip-stack > .ip
 html body.ip-page.ip-site-canine main:has(#boilerplate) #logos > .ip-stack > .ip-stack > .ip-stack{flex-wrap:wrap;gap:6px 16px !important}
 }
 
-@media (prefers-color-scheme:dark){
-html body.ip-page.ip-site-canine main:has(#boilerplate) #facts-cols2 .ip-prose > ul{border-top-color:#f4c9d0 !important}
-html body.ip-page.ip-site-canine main:has(#boilerplate) #boilerplate .ip-grid > .ip-stack{border-top-color:#f4c9d0 !important}
-html body.ip-page.ip-site-canine main:has(#boilerplate) #logos > .ip-stack > .ip-stack > .ip-stack{border-top-color:rgb(255 255 255 / .16)}
-html body.ip-page.ip-site-canine main:has(#boilerplate) #logos > .ip-stack > .ip-stack > .ip-stack:first-child{border-top-color:#f4c9d0}
-html body.ip-page.ip-site-canine main:has(#boilerplate) #logos > .ip-stack > .ip-stack > .ip-stack > .ip-svg{color:#e8ebef}
-html body.ip-page.ip-site-canine main:has(#boilerplate) .ip-ap-contact contact-form{background:#161a20 !important;color:#e8ebef !important;--ink:#e8ebef;--ink-2:#c9ced6;--muted:#aab1bb;--heading:#fff;--accent-ink:#f4c9d0}
-}
+html body.ip-page.ip-site-canine main:has(#boilerplate) #facts-cols2 .ip-prose > ul{border-top-color:light-dark(#7a2e3a,#f4c9d0) !important}
+html body.ip-page.ip-site-canine main:has(#boilerplate) #boilerplate .ip-grid > .ip-stack{border-top-color:light-dark(#7a2e3a,#f4c9d0) !important}
+html body.ip-page.ip-site-canine main:has(#boilerplate) #logos > .ip-stack > .ip-stack > .ip-stack{border-top-color:light-dark(#d9dde2,rgb(255 255 255 / .16))}
+html body.ip-page.ip-site-canine main:has(#boilerplate) #logos > .ip-stack > .ip-stack > .ip-stack:first-child{border-top-color:light-dark(#7a2e3a,#f4c9d0)}
+html body.ip-page.ip-site-canine main:has(#boilerplate) #logos > .ip-stack > .ip-stack > .ip-stack > .ip-svg{color:light-dark(#1b1f24,#e8ebef)}
+html body.ip-page.ip-site-canine main:has(#boilerplate) .ip-ap-contact contact-form{background:light-dark(#fafafa,#161a20) !important;color:light-dark(#1b1f24,#e8ebef) !important;--ink:light-dark(#1b1f24,#e8ebef);--ink-2:light-dark(#3a4048,#c9ced6);--muted:light-dark(#5b626b,#aab1bb);--heading:light-dark(#1b1f24,#fff);--accent-ink:light-dark(#7a2e3a,#f4c9d0)}
 
 /* what we never say and the privacy notice */
 html body.ip-page.ip-site-canine main:has(.ip-ap-doc) :is(h1,h2){font-stretch:106%}
@@ -793,16 +792,14 @@ html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack:has
 html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack:has(> h2 + .ip-table-wrap) > h2 + *{grid-column:1 !important;border-top:0 !important;padding-top:6px !important}
 }
 
-@media (prefers-color-scheme:dark){
-html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li{border-top-color:rgb(255 255 255 / .16) !important;color:#c9ced6 !important}
-html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li:nth-child(-n+2){border-top-color:#f4c9d0 !important}
-html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li > strong{color:#f4c9d0 !important}
-html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack:has(> h2 + .ip-table-wrap) > h2{border-top-color:#f4c9d0 !important}
-html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack:has(> h2 + .ip-table-wrap) > h2 + *{border-top-color:rgb(255 255 255 / .16) !important}
-html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc table.ip-table td{color:#c9ced6 !important}
-html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc table.ip-table td::before{color:#f4c9d0 !important}
-}
-@media (prefers-color-scheme:dark) and (max-width:767px){html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li:nth-child(2){border-top:1px solid rgb(255 255 255 / .16) !important}}
+html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li{border-top-color:light-dark(#d3d8de,rgb(255 255 255 / .16)) !important;color:light-dark(#3a4048,#c9ced6) !important}
+html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li:nth-child(-n+2){border-top-color:light-dark(#7a2e3a,#f4c9d0) !important}
+html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li > strong{color:light-dark(#7a2e3a,#f4c9d0) !important}
+html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack:has(> h2 + .ip-table-wrap) > h2{border-top-color:light-dark(#7a2e3a,#f4c9d0) !important}
+html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack:has(> h2 + .ip-table-wrap) > h2 + *{border-top-color:light-dark(#d3d8de,rgb(255 255 255 / .16)) !important}
+html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc table.ip-table td{color:light-dark(#3a4048,#c9ced6) !important}
+html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc table.ip-table td::before{color:light-dark(#7a2e3a,#f4c9d0) !important}
+@media (max-width:767px){html body.ip-page.ip-site-canine main:has(.ip-ap-doc) .ip-ap-doc > .ip-stack > .ip-prose > ul > li:nth-child(2){border-top:1px solid light-dark(#d3d8de,rgb(255 255 255 / .16)) !important}}
 
 /* The phone menu's "Write to us" is the header's button handed to the sheet, so it is drawn as that button: silver
    with ink lettering. Until 2026-12-16 the menu's link colour won over the button's own, and it read pale on pale. */
