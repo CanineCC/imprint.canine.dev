@@ -282,6 +282,8 @@ html body.ip-page.ip-site-caninecodelinter main :where(.ip-section) > :where(.ip
 html body.ip-page.ip-site-caninecodelinter main #method > .ip-stack > .ip-img { height: 270px; object-position: center 60%; }
 @media (max-width: 700px) {
   html body.ip-page.ip-site-caninecodelinter main :where(.ip-section) > :where(.ip-stack) > .ip-img { height: 190px; }
+  /* the rules page on a phone: the same part of the photo as on a wide screen (the hand with the pen, no face) */
+  html body.ip-page.ip-site-caninecodelinter main #method > .ip-stack > .ip-img { object-position: center 86%; }
 }
 /* first screen: the photo behind the words, in grey under the graphite, toned down so the words read easily */
 html body.ip-page.ip-site-caninecodelinter .ip-ap-hero:has(> .ip-stack > .ip-img) { position: relative; isolation: isolate; overflow: clip; }
