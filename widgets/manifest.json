@@ -2111,7 +2111,7 @@
   {
     "tag": "ccl-setup",
     "name": "CCL setup builder",
-    "description": "The Canine Code Linter's setup builder: the reader picks where CCL runs (GitHub Actions, GitLab, Azure Pipelines or their own machine) and whether the repository has Go code or wants new lines tested; it shows the files to write and the commands to run, each with a Copy button, and the sentence that lets their AI do it. Everything shown is fetched from the site's own setup API (/api/v1/setup/), the same answers an AI reads; nothing is sent anywhere.",
+    "description": "The Canine Code Linter's setup builder: the reader picks where CCL runs (GitHub Actions, GitLab, Azure Pipelines or their own machine), the languages the repository has (TypeScript or JavaScript, Go, Python, Java, pipelines and Docker files; C# is always in) and whether new lines must be tested; it shows the image for those languages with its measured download size, the files to write and the commands to run with that image, each with a Copy button, and the sentence that lets their AI do it. Everything shown is fetched from the site's own setup API (/api/v1/setup/), the same answers an AI reads; nothing is sent anywhere.",
     "bundle": "ccl-setup.js",
     "placeholder": "CCL setup builder",
     "props": [
