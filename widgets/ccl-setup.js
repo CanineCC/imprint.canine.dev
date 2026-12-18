@@ -17,7 +17,7 @@ const PARTS = [
   ['go', 'Go'],
   ['python', 'Python'],
   ['java', 'Java'],
-  ['infra', 'Pipelines and Docker files'],
+  ['pipelines', 'Pipelines and Docker files'],
 ];
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
@@ -113,7 +113,7 @@ class CclSetup extends HTMLElement {
     const ci = this.querySelector('input[name="ccl-ci"]:checked').value;
     const go = this.parts().includes('go');
     const coverage = this.querySelector('input[name="ccl-coverage"]').checked;
-    return ci + (go ? '-go' : '') + (coverage ? '-coverage' : '') + '/' + (this.parts().join('-') || 'base');
+    return ci + (go ? '-go' : '') + (coverage ? '-coverage' : '') + '/' + (this.parts().join('-') || 'core');
   }
 
   async load(url) {
