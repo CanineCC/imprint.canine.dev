@@ -197,3 +197,40 @@ body.ip-page.ip-site-assert > main { flex: 1 0 auto; }
    outranks the shared body-text rule, which otherwise keeps both at the larger size. */
 .ip-page.ip-site-assert [class*="ip-ap-"]:not(.ip-ap-hero):not(.ip-ap-prose):not(.ip-ap-doc):not(.ip-ap-article):not(.ip-ap-resource-center):not(.ip-ap-docmock):not(.ip-ap-timeline):not(.ip-ap-note) > .ip-stack > .ip-prose.ip-prose-secondary { font-size: 1rem; }
 .ip-page.ip-site-assert .ip-ap-note > .ip-stack, .ip-page.ip-site-assert .ip-ap-note > .ip-stack > .ip-prose { font-size: 0.9375rem; }
+
+/* ── ASSERT'S PHOTOS (owner, 2026-12-18) ─────────────────────────────────────────────────────────────
+   The owner picked nine photos for assert.canine.dev as pictures of the real pages: real teams and engineers
+   at work, from the free photo sites. A photo is an ordinary image node, placed by where it stands, as on
+   Assure, canine.dev and the Canine Code Linter's site: directly in the first screen it lies behind the words,
+   in grey under the graphite, with a darker field behind the text so the words read easily; directly in the
+   last call it is the background, in grey multiplied into the warm steel, with white words and a silver
+   button; directly in another section it is a band under that section's content. The warm steel field is the
+   same in light and dark, as Assure's orange and Canine's garnet are. Every rule acts only where a photo
+   stands, so the sheet can ship before the pages that hold the photos. */
+html body.ip-page.ip-site-assert main :where(.ip-section) > :where(.ip-stack) > .ip-img { display: block; width: 100%; max-width: none; height: 300px; aspect-ratio: auto; object-fit: cover; object-position: center; border-radius: 6px; margin: 0.5rem 0 0; }
+@media (max-width: 700px) {
+  html body.ip-page.ip-site-assert main :where(.ip-section) > :where(.ip-stack) > .ip-img { height: 200px; }
+}
+/* first screen: the photo behind the words, in grey under the graphite */
+html body.ip-page.ip-site-assert .ip-ap-hero:has(> .ip-stack > .ip-img) { position: relative; isolation: isolate; overflow: clip; }
+html body.ip-page.ip-site-assert .ip-ap-hero > .ip-stack > .ip-img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; object-position: center; filter: grayscale(1) contrast(1.05); opacity: 0.3; }
+html body.ip-page.ip-site-assert .ip-ap-hero:has(> .ip-stack > .ip-img)::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 60% 55% at 50% 50%, rgb(20 24 29 / 0.72) 0, rgb(20 24 29 / 0.25) 70%, rgb(20 24 29 / 0) 100%); }
+/* last call: warm steel, with the photo in grey multiplied into it and white words */
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) { position: relative; isolation: isolate; overflow: clip; background: #56557a; border-top: 0; }
+/* the coloured last call meets the footer: no strip of page between them */
+html body.ip-page.ip-site-assert:has(main .ip-ap-cta > .ip-stack > .ip-img) .ip-site-footer { margin-top: 0; }
+html body.ip-page.ip-site-assert .ip-ap-cta > .ip-stack > .ip-img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; object-position: center; filter: grayscale(1) contrast(1.05) brightness(1.5); mix-blend-mode: multiply; }
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) h2,
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) h2 .ip-h-accent { color: #ffffff; background: none; -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: #ffffff; }
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) > .ip-stack > .ip-prose.ip-prose,
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) > .ip-stack > .ip-prose.ip-prose :is(p, strong) { color: #ffffff; }
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) > .ip-stack > .ip-stack ~ .ip-prose { border-top-color: rgb(255 255 255 / 0.35); }
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) .ip-prose a { color: #ffffff; text-decoration: underline; }
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) .ip-btn-primary,
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) .ip-btn-primary:hover { background: linear-gradient(180deg, #ffffff, #e3e6eb); color: #1c2126; border-color: transparent; }
+html body.ip-page.ip-site-assert .ip-ap-cta:has(> .ip-stack > .ip-img) .ip-btn-secondary { background: transparent; color: #ffffff; border-color: rgb(255 255 255 / 0.7); }
+/* On paper the warm steel field prints white, so its lettering takes ink and the background photos are left out. */
+@media print {
+  html body.ip-page.ip-site-assert main .ip-ap-cta :is(h2, h2 .ip-h-accent, p, strong, a) { color: #000000 !important; -webkit-text-fill-color: #000000 !important; }
+  html body.ip-page.ip-site-assert main :is(.ip-ap-hero, .ip-ap-cta) > .ip-stack > .ip-img { display: none; }
+}
