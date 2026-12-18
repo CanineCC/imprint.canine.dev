@@ -317,3 +317,28 @@ html body.ip-page.ip-site-caninecodelinter main .ip-section:not([class*="ip-ap-"
 @media (max-width: 700px) {
   html body.ip-page.ip-site-caninecodelinter main .ip-table:not(:has(th:nth-child(4))) { min-width: 0; }
 }
+
+/* The wide rule tables on a phone (owner, 2026-12-18, picked as a picture of the real page).
+   A table of four or more columns cannot fit a phone, and pushed sideways it showed two columns at a time. Where
+   the author puts a fine-print line directly above such a table, the phone shows each row as a block instead:
+   the rule's name, then one labelled line for each column that holds a figure (the cells carry their column's
+   label, see TableView). A column that only says "none judged" is left out of the block, and the fine-print
+   line above the table says so; that line shows on a phone only. On a wide screen the table is a table, as
+   before, and without the line above it a wide table scrolls sideways on a phone, as before. */
+@media (min-width: 701px) {
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine:has(+ .ip-table-wrap td[data-label]) { display: none; }
+}
+@media (max-width: 700px) {
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine:has(+ .ip-table-wrap td[data-label]) { font-size: var(--fs-sm); color: var(--muted); }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) { overflow: visible; }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) .ip-table { display: block; min-width: 0; border-top: 1px solid var(--border-strong); }
+  /* the header row stays for a screen reader and leaves the screen: every line carries its own label */
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) tbody { display: block; }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) tr { display: block; padding: 0.7rem 0 0.75rem; border-bottom: 1px solid var(--hairline); }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) td { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); column-gap: 0.75rem; padding: 0.15rem 0; border: 0; font-size: var(--fs-sm); line-height: 1.5; font-weight: 400; color: var(--ink); }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) td::before { content: attr(data-label); font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); line-height: 1.45; padding-top: 0.15rem; }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) td:first-child { display: block; padding: 0 0 0.3rem; font-size: 1rem; line-height: 1.3; font-weight: 600; color: var(--heading); overflow-wrap: anywhere; }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) td:first-child::before { content: none; }
+  html body.ip-page.ip-site-caninecodelinter main .ip-prose-fine + .ip-table-wrap:has(td[data-label]) td:nth-child(n+3):not([data-num]) { display: none; }
+}

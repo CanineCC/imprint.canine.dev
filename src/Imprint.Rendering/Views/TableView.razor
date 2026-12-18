@@ -9,7 +9,11 @@
    reader then announces it with each cell under it.
    The wrapper takes focus (tabindex="0") because at 320 px it is what scrolls, and a keyboard can only
    scroll a box it can reach (axe scrollable-region-focusable); a focusable box needs a name, so it is a
-   region named by its columns. *@
+   region named by its columns.
+   A WIDE table (four or more columns) is the one that cannot fit a phone, so each of its cells also carries its
+   column's label (data-label) and says whether it holds a figure (data-num). They change nothing on their own: a
+   site sheet may use them to show each row as a block of labelled lines on a narrow screen (the Canine Code
+   Linter's rules page does). A table of up to three columns is rendered exactly as before. *@
 <div class="ip-table-wrap" tabindex="0" role="region" aria-label="@RegionName" @attributes="NodeAttributes">
   <table class="ip-table">
     @if (Node.Head.Count > 0)
@@ -25,9 +29,17 @@
       @foreach (var row in Node.Rows)
       {
         <tr>
-          @foreach (var cell in row)
+          @for (var column = 0; column < row.Count; column++)
           {
-            <td>@Cell(cell)</td>
+            var cell = row[column];
+            if (IsWide && column < ColumnLabels.Count)
+            {
+              <td data-label="@ColumnLabels[column]" data-num="@(HoldsAFigure(cell) ? "1" : null)">@Cell(cell)</td>
+            }
+            else
+            {
+              <td>@Cell(cell)</td>
+            }
           }
         </tr>
       }
@@ -36,6 +48,20 @@
 </div>
 
 @code {
+  /// <summary>Four or more columns: the table that cannot fit a phone, and so the one whose cells carry labels.</summary>
+  private bool IsWide => Node.Head.Count >= 4;
+
+  /// <summary>Each column's header as plain text, for a cell's data-label.</summary>
+  private IReadOnlyList<string> ColumnLabels => Node.Head.Select(cell => PlainText(Resolve(cell))).ToList();
+
+  /// <summary>True when the cell's text holds a digit ("7 judged, 1 wrong", "9 of 9"), false for words alone
+  /// ("none judged", "note"). Language-free on purpose: the sheet decides what to do with it.</summary>
+  private bool HoldsAFigure(LocalizedText cell) => PlainText(Resolve(cell)).Any(char.IsDigit);
+
+  // Inline cells are markup; a label is text.
+  private static string PlainText(string text) => System.Net.WebUtility.HtmlDecode(
+    System.Text.RegularExpressions.Regex.Replace(text, "<[^>]*>", "")).Trim();
+
   /// <summary>"Table: Rule, Reports": the header cells say what the table is; a headless one is just "Table".</summary>
   private string RegionName
   {

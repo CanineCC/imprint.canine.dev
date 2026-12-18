@@ -139,4 +139,40 @@ public sealed class TableViewTests
 
         Assert.Contains("<td>English cell</td>", html);
     }
+
+    [Fact]
+    public async Task A_wide_tables_cells_carry_their_columns_label_and_say_whether_they_hold_a_figure()
+    {
+        // Four or more columns cannot fit a phone. Each cell then names its column and says whether it holds a
+        // figure, so a site sheet can show a row as a block of labelled lines on a narrow screen.
+        var node = new TableNode
+        {
+            Id = NodeId.New(),
+            Head = [En("Rule"), En("Reports as"), En("Whole repositories"), En("Past pull requests")],
+            Rows = [[En("async-void"), En("warning"), En("7 judged, 1 wrong"), En("none judged")]],
+        };
+
+        var html = await RenderHarness.RenderNode(Static, node);
+
+        Assert.Contains("<td data-label=\"Rule\">async-void</td>", html);
+        Assert.Contains("<td data-label=\"Reports as\">warning</td>", html);
+        Assert.Contains("<td data-label=\"Whole repositories\" data-num=\"1\">7 judged, 1 wrong</td>", html);
+        Assert.Contains("<td data-label=\"Past pull requests\">none judged</td>", html);
+    }
+
+    [Fact]
+    public async Task A_table_of_three_columns_is_rendered_as_before()
+    {
+        var node = new TableNode
+        {
+            Id = NodeId.New(),
+            Head = [En("Rule"), En("Reports as"), En("Past pull requests")],
+            Rows = [[En("SA1006"), En("note"), En("2 judged, 2 wrong")]],
+        };
+
+        var html = await RenderHarness.RenderNode(Static, node);
+
+        Assert.Contains("<td>SA1006</td><td>note</td><td>2 judged, 2 wrong</td>", html);
+        Assert.DoesNotContain("data-label", html);
+    }
 }
