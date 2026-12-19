@@ -73,6 +73,19 @@ public sealed class SyndicatedPathTests
         Assert.Equal(expected, SyndicatedPath.Sanitize(input));
     }
 
+    [Theory]
+    [InlineData("surveys/github/thirdweb-dev/js", "surveys/github/thirdweb-dev/js")]
+    [InlineData("surveys/github/trustwallet/assets", "surveys/github/trustwallet/assets")]
+    [InlineData("surveys/github/visose/robots", "surveys/github/visose/robots")]
+    [InlineData("surveys/github/someone/css", "surveys/github/someone/css")]
+    public void Accepts_a_reserved_name_that_is_not_the_first_segment(string input, string expected)
+    {
+        // The site's own files live at its root (/assets/, /js/, /robots.txt), so only the FIRST
+        // segment can shadow them. Holding every depth to the reservation refused these three real
+        // repositories on every sweep, while the corpus pages that link to them published.
+        Assert.Equal(expected, SyndicatedPath.Sanitize(input));
+    }
+
     [Fact]
     public void Refuses_a_path_deeper_than_a_path_should_be()
     {

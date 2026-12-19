@@ -36,10 +36,10 @@ public readonly partial record struct Slug
     /// <c>/da/</c> is a locale, so a page addressed <c>da</c> would shadow it.
     /// </summary>
     public static bool TryCreate(string? input, out Slug slug, out string? error) =>
-        TryCreate(input, guardLocalePrefix: true, out slug, out error);
+        TryCreate(input, firstSegment: true, out slug, out error);
 
     /// <summary>
-    /// A segment that is NOT the first in its path, where the locale reservation does not apply.
+    /// A segment that is NOT the first in its path, where neither the locale nor the site-file reservation applies.
     /// </summary>
     /// <remarks>
     /// A locale only ever occupies the FIRST segment of a published URL, so <c>go</c> or <c>da</c>
@@ -49,11 +49,14 @@ public readonly partial record struct Slug
     /// (<c>surveys/lang/go</c>, <c>surveys/lang/php</c>) and 64 repository pages — <c>nektos/act</c>,
     /// <c>junegunn/fzf</c>, <c>gin-gonic/gin</c> — while the pages that linked to them published
     /// happily, so the corpus linked to its own 404s.
+    /// <para>The same holds for the site's own folders: <c>/assets/</c>, <c>/js/</c> and <c>/robots.txt</c> sit at the
+    /// root, so only a first segment can shadow them. Refusing them deeper cost three repository pages on every
+    /// sweep (<c>thirdweb-dev/js</c>, <c>trustwallet/assets</c>, <c>visose/robots</c>).</para>
     /// </remarks>
     public static bool TryCreateNested(string? input, out Slug slug, out string? error) =>
-        TryCreate(input, guardLocalePrefix: false, out slug, out error);
+        TryCreate(input, firstSegment: false, out slug, out error);
 
-    private static bool TryCreate(string? input, bool guardLocalePrefix, out Slug slug, out string? error)
+    private static bool TryCreate(string? input, bool firstSegment, out Slug slug, out string? error)
     {
         slug = default;
         error = null;
@@ -64,13 +67,13 @@ public readonly partial record struct Slug
             return false;
         }
 
-        if (Reserved.Contains(candidate))
+        if (firstSegment && Reserved.Contains(candidate))
         {
             error = $"'{candidate}' is reserved for published site files.";
             return false;
         }
 
-        if (guardLocalePrefix && Locale.TryCreate(candidate, out _))
+        if (firstSegment && Locale.TryCreate(candidate, out _))
         {
             error = $"'{candidate}' looks like a language code, which is reserved for locale URLs.";
             return false;

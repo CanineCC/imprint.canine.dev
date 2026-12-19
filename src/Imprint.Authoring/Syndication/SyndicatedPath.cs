@@ -12,7 +12,7 @@ namespace Imprint.Authoring.Syndication;
 /// outside the site — the containment is a property of the alphabet, not of a traversal check
 /// somebody has to remember to write.
 /// <para>
-/// The first segment additionally may not collide with the published site's own files (assets, css,
+/// The first segment alone may not collide with the published site's own files (assets, css,
 /// widgets, sitemap…), which <see cref="Slug"/> already refuses for the same reason.
 /// </para>
 /// </remarks>
