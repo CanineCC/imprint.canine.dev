@@ -33,6 +33,9 @@ TAGS=(
   cai-link-cards
   cai-figure-band
   cai-share-bars
+  cai-overview
+  cai-cut-board
+  cai-kind-panels
   cai-composition-bar
   cai-evidence-flow
   cai-c4-heat

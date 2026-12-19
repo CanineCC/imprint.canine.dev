@@ -696,6 +696,153 @@
     ]
   },
   {
+    "tag": "cai-overview",
+    "name": "CAI corpus overview",
+    "description": "The corpus sheet's overview (CAI decision 0029): one card per section with its headline figure and nothing else, linking down to the section, then the key to the precision lights. DATA ONLY: no API base, it never fetches.",
+    "bundle": "cai-overview.js",
+    "placeholder": "The overview of the corpus is shown here.",
+    "props": [
+      {
+        "name": "cards",
+        "label": "Cards (JSON array of {label, href, figures:[{value, text}]}); several figures in one card sit side by side, of equal weight.",
+        "type": "text",
+        "default": "[]"
+      },
+      {
+        "name": "legend-heading",
+        "label": "The heading of the key to the lights, e.g. \"How sure each figure is:\"",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "legend",
+        "label": "The key to the lights (JSON array of {key: green | yellow | red, text}).",
+        "type": "text",
+        "default": "[]"
+      },
+      {
+        "name": "legend-note",
+        "label": "A short note after the key, e.g. \"Hover a light for its counts.\"",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "brand",
+        "label": "Brand accent (watchdog | assay | cai)",
+        "type": "text",
+        "default": ""
+      }
+    ]
+  },
+  {
+    "tag": "cai-cut-board",
+    "name": "CAI cut board",
+    "description": "One cut of the corpus as a compact board (CAI decision 0029): per row a precision light (circle only; its words and counts are its tip), a dot for the row's median against the median of the whole corpus, and a small bar for a share. A row with no measured share draws no bar and says why. DATA ONLY: no API base, it never fetches.",
+    "bundle": "cai-cut-board.js",
+    "placeholder": "The rows of this cut are shown here.",
+    "props": [
+      {
+        "name": "board",
+        "label": "The board (JSON {labelHeading, medianHeading, shareHeading, axis:{lo, hi, reference, referenceText}, rows:[{label, href, unplaced, light:{key, label, tip}, median, medianText, share, shareText, shareTip, unmeasured}]}).",
+        "type": "text",
+        "default": "{}"
+      },
+      {
+        "name": "columns",
+        "label": "How many columns the rows run down: 1, 2 or 3. Fewer when the island is narrow.",
+        "type": "text",
+        "default": "1"
+      },
+      {
+        "name": "kicker",
+        "label": "Kicker: the section rail's label.",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "tip",
+        "label": "Tip beside the kicker — the (i) explanation for the section.",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "lede",
+        "label": "Lede above the rows.",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "brand",
+        "label": "Brand accent (watchdog | assay | cai)",
+        "type": "text",
+        "default": ""
+      }
+    ]
+  },
+  {
+    "tag": "cai-kind-panels",
+    "name": "CAI kinds of software",
+    "description": "What the codebases of each kind of software score (CAI decision 0029): a panel per facet with a middle-half bar and a median dot per value against every codebase in the reading that says what kind it is, rows too few to read faded, the values with no carrier named; then every industry by band. DATA ONLY: no API base, it never fetches.",
+    "bundle": "cai-kind-panels.js",
+    "placeholder": "The kinds of software are shown here.",
+    "props": [
+      {
+        "name": "panels",
+        "label": "Panels (JSON array of {heading, rows:[{label, light, median, q1, q3, above, faded, tip}], none}).",
+        "type": "text",
+        "default": "[]"
+      },
+      {
+        "name": "reference",
+        "label": "The reference: every codebase in the reading that says what kind it is (JSON {median, q1, q3, lo, hi, text}).",
+        "type": "text",
+        "default": "{}"
+      },
+      {
+        "name": "bands",
+        "label": "The band chart (JSON {heading, lede, rows:[{label, reference, light, parts:[{band, count, text, tip}]}], after}).",
+        "type": "text",
+        "default": "{}"
+      },
+      {
+        "name": "key",
+        "label": "The words of the key (JSON {above, below, half, faded}).",
+        "type": "text",
+        "default": "{}"
+      },
+      {
+        "name": "kicker",
+        "label": "Kicker: the section rail's label.",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "tip",
+        "label": "Tip beside the kicker — the (i) explanation for the section.",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "lede",
+        "label": "Lede above the panels.",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "footnote",
+        "label": "The sentence under the panels.",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "name": "brand",
+        "label": "Brand accent (watchdog | assay | cai)",
+        "type": "text",
+        "default": ""
+      }
+    ]
+  },
+  {
     "tag": "cai-composition-bar",
     "name": "CAI composition bar",
     "description": "A pure-SVG proportion bar for the brilliant / fine / slop code-composition split, coloured with the CAI band vocabulary. Builds the segments from the HERO published card's measured brilliant%/slop% (the highest-scoring published repo, from /api/oss) when an API base is set; falls back to the seeded segments.",
