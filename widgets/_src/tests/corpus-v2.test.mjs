@@ -154,6 +154,23 @@ describe("cai-cut-board", () => {
     assert.equal(left, `${((60.7 - 30) / 40) * 100}%`);
   });
 
+  test("every row lines up with its neighbour across columns, though one column is shorter", async () => {
+    const two = await withIslands([{ tag: "cai-cut-board", attrs: { ...BOARD, columns: "2", board: JSON.stringify({
+      ...JSON.parse(BOARD.board), rows: ROWS.slice(0, 5) }) } }], { width: 1280 });
+    try {
+      const ys = await two.page.evaluate(() =>
+        [...document.querySelector("cai-cut-board").shadowRoot.querySelectorAll(".cb-grid")].map((g) =>
+          [...g.querySelectorAll(".cb-label, .cb-h:first-child")].map((c) => Math.round(c.getBoundingClientRect().y))));
+      assert.equal(ys.length, 2);
+      assert.deepEqual(ys[1], ys[0].slice(0, ys[1].length), `left ${ys[0]} right ${ys[1]}`);
+      const headers = await two.page.evaluate(() =>
+        [...document.querySelector("cai-cut-board").shadowRoot.querySelectorAll(".cb-h")].map((h) => Math.round(h.getBoundingClientRect().height)));
+      assert.equal(new Set(headers).size, 1, `header heights ${headers}`);
+    } finally {
+      await two.close();
+    }
+  });
+
   test("narrow, the rows fold to one column and the page does not scroll sideways", async () => {
     const n = await withIslands([{ tag: "cai-cut-board", attrs: BOARD }], { width: 400 });
     try {
