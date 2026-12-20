@@ -201,6 +201,53 @@ public sealed class LinkCardsTemplateTests
     }
 
     [Fact]
+    public void Assert_and_cca_cards_wear_their_products_badge_by_icon_and_by_host()
+    {
+        // ★ CAI's survey pages carry "The full report by Assert" (icon "assert", a link to
+        //   assert.canine.dev) and "Measured by Canine Code Analyzer" (icon "cca"). Until these two
+        //   had a mark, both fell back to the generic document glyph beside a Watchdog card that wore
+        //   its badge — the retired product looked like the real one.
+        var byIcon = LinkCardsTemplate.Render(Props("""
+            [{"icon":"assert","label":"The full report by Assert","href":"https://example.org/r"},
+             {"icon":"cca","label":"Measured by Canine Code Analyzer","href":"https://example.org/m"}]
+            """))!;
+        var byHost = LinkCardsTemplate.Render(Props("""
+            [{"icon":"doc","label":"Report","href":"https://assert.canine.dev/api/oss/a/b/report?run=1"},
+             {"icon":"doc","label":"Engine","href":"https://preprod.cca.canine.dev/"}]
+            """))!;
+
+        foreach (var html in new[] { byIcon, byHost })
+        {
+            Assert.Equal(1, Occurrences(html, "ip-linkcard-badge is-assert"));
+            Assert.Equal(1, Occurrences(html, "ip-linkcard-badge is-cca"));
+            Assert.DoesNotContain("M9.2 1.4H4a1.6", html, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Every_badge_the_template_can_emit_has_a_tint_in_both_themes()
+    {
+        // A badge with no tint is a mask over nothing: an invisible square where the mark should be.
+        var css = File.ReadAllText(Path.Combine(RepoRoot(), "src/Imprint.Rendering/wwwroot/styles/imprint-marketing.css"));
+        foreach (var product in new[] { "watchdog", "assay", "assert", "cca" })
+        {
+            Assert.Contains($".ip-linkcard-badge.is-{product} {{ background:", css, StringComparison.Ordinal);
+            Assert.Contains($":root[data-theme=\"dark\"] .ip-linkcard-badge.is-{product} {{ background:", css, StringComparison.Ordinal);
+        }
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Imprint.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Imprint.slnx not found above the test binaries");
+    }
+
+    [Fact]
     public void With_no_site_address_a_relative_href_keeps_the_document_glyph()
     {
         // Saying nothing beats guessing: the same path means a different site on a different site.

@@ -143,7 +143,7 @@ public static class LinkCardsTemplate
     private const string CaiMark = "/brand/cai-mark.svg";
 
     /// <summary>
-    /// The mark for a card: our own badge for the two products, an SVG otherwise.
+    /// The mark for a card: our own badge for our products, an SVG otherwise.
     /// </summary>
     /// <remarks>
     /// ★ An unknown icon falls back to the document, exactly as the widget does. A card with no
@@ -169,7 +169,10 @@ public static class LinkCardsTemplate
             return $"<img class=\"ip-linkcard-mark\" src=\"{CaiMark}\" alt=\"\" width=\"26\" height=\"26\" />";
         }
 
-        if (key == "watchdog" || key == "assay")
+        // ★ Assert and CCA joined 2026-12-20: CAI's survey pages name Assert as the writer of the full
+        //   report and CCA as the engine behind the score, and both wore the document glyph beside a
+        //   retired Watchdog card that wore its badge.
+        if (key is "watchdog" or "assay" or "assert" or "cca")
         {
             return $"<span class=\"ip-linkcard-badge is-{key}\" style=\"--badge:url('{Badge}')\"></span>";
         }
@@ -224,6 +227,8 @@ public static class LinkCardsTemplate
         ("codeassuranceindex.info", "cai"),
         ("watchdog.canine.dev", "watchdog"),
         ("assay.canine.dev", "assay"),
+        ("assert.canine.dev", "assert"),
+        ("cca.canine.dev", "cca"),
         ("github.com", "github"),
         ("gitlab.com", "gitlab"),
         ("bitbucket.org", "bitbucket"),
