@@ -491,7 +491,10 @@ public sealed class SitePublisher(
             // old manifest in place, and the next pass simply redoes the missing work.
             await WriteIfChanged(PublishManifest.FileName, BuildManifest(plans, cssHash).ToUtf8Json(), ct);
 
-            var pagesRemoved = oldManifest.Pages.Keys.Count(key => !_pageById.Keys.Any(id => id.Compact == key));
+            // A set, not a scan per key: on a site of 27,000 syndicated pages the scan was 730 M string
+            // compares and most of a 100 s preview render.
+            var publishedKeys = _pageById.Keys.Select(id => id.Compact).ToHashSet(StringComparer.Ordinal);
+            var pagesRemoved = oldManifest.Pages.Keys.Count(key => !publishedKeys.Contains(key));
             var errors = ordered
                 .Where(page => _errors.ContainsKey(page.Id))
                 .Select(page => new PublishReport.PageError(page.Id, _errors[page.Id]))
