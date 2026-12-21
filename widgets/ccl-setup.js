@@ -1,6 +1,7 @@
 // <ccl-setup>: the Canine Code Linter's setup builder on ccl.canine.dev. The reader picks where CCL runs, the languages the repository
-// has and whether new lines must be tested; the widget shows the image for those languages with its download size, the files to write
-// and the commands to run, each with a Copy button. Everything it shows comes from the setup API (kennel's tools/lint/setup.py,
+// has and whether new lines must be tested; the widget shows the image for those languages with its download size (or, on their own
+// machine without Docker, the parts for their platform with each part's size and what it needs there), the files to write and the
+// commands to run, each with a Copy button. Everything it shows comes from the setup API (kennel's tools/lint/setup.py,
 // published as files at /api/v1/setup/), the same answers an AI reads, so the page and the AI can never tell two stories: the sizes
 // are measured from the published images, never estimated here. It fetches only from its own site and sends nothing anywhere.
 // Rendered in the page (no shadow root), so the site's own code blocks and light/dark colours apply.
@@ -9,6 +10,13 @@ const CIS = [
   ['gitlab', 'GitLab'],
   ['azure', 'Azure Pipelines'],
   ['local', 'My own machine'],
+  ['native', 'My own machine, without Docker'],
+];
+
+// CCL without Docker: the platforms its parts are built for (the setup API's local-native-<platform> answers).
+const PLATFORMS = [
+  ['linux-x64', 'Linux x64'],
+  ['linux-arm64', 'Linux arm64'],
 ];
 
 // The parts an image is made of besides C#, in the order of their names in the image's tag (ccl:1-typescript-go).
@@ -47,6 +55,8 @@ ccl-setup .ccl-image { margin: 0 0 8px; padding: 12px 16px; border: 1px solid va
 ccl-setup .ccl-image p { margin: 0; }
 ccl-setup .ccl-image p + p { margin-top: 6px; }
 ccl-setup .ccl-image code { font-family: var(--font-mono, monospace); overflow-wrap: anywhere; }
+ccl-setup .ccl-image ul { margin: 6px 0 0; }
+ccl-setup [hidden] { display: none; }
 ccl-setup .ccl-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 `;
 
@@ -84,8 +94,18 @@ class CclSetup extends HTMLElement {
     });
     where.append(row);
 
-    const has = el('fieldset', {}, el('legend', { text: 'What the repository has' }),
-      el('p', { class: 'ccl-note', text: 'C# is in every image. Pick the rest the repository has; each adds to the download.' }));
+    this.platform = el('fieldset', { hidden: '' }, el('legend', { text: 'Your machine' }),
+      el('p', { class: 'ccl-note', text: 'Linux with the GNU C library (not Alpine) and git. On macOS or Windows, use the image.' }));
+    const platforms = el('div', { class: 'ccl-row' });
+    PLATFORMS.forEach(([value, label], i) => {
+      const input = el('input', { type: 'radio', name: 'ccl-platform', value });
+      if (i === 0) input.checked = true;
+      platforms.append(el('label', {}, input, label));
+    });
+    this.platform.append(platforms);
+
+    this.hasNote = el('p', { class: 'ccl-note', text: 'C# is in every image. Pick the rest the repository has; each adds to the download.' });
+    const has = el('fieldset', {}, el('legend', { text: 'What the repository has' }), this.hasNote);
     const langs = el('div', { class: 'ccl-row' });
     PARTS.forEach(([value, label]) => {
       const input = el('input', { type: 'checkbox', name: 'ccl-part', value });
@@ -100,7 +120,7 @@ class CclSetup extends HTMLElement {
 
     this.out = el('div', { 'aria-live': 'polite' });
     this.status = el('p', { class: 'ccl-status', role: 'status' });
-    this.append(where, has, checks, this.out, this.status);
+    this.append(where, this.platform, has, checks, this.out, this.status);
     this.addEventListener('change', () => this.show());
     this.show();
   }
@@ -110,7 +130,8 @@ class CclSetup extends HTMLElement {
   }
 
   choice() {
-    const ci = this.querySelector('input[name="ccl-ci"]:checked').value;
+    let ci = this.querySelector('input[name="ccl-ci"]:checked').value;
+    if (ci === 'native') ci = 'local-native-' + this.querySelector('input[name="ccl-platform"]:checked').value;
     const go = this.parts().includes('go');
     const coverage = this.querySelector('input[name="ccl-coverage"]').checked;
     return ci + (go ? '-go' : '') + (coverage ? '-coverage' : '') + '/' + (this.parts().join('-') || 'core');
@@ -125,6 +146,11 @@ class CclSetup extends HTMLElement {
   async show() {
     const choice = this.choice();
     const [name, parts] = choice.split('/');
+    const native = name.startsWith('local-native-');
+    this.platform.hidden = !native;
+    this.hasNote.textContent = native
+      ? 'C# is always installed. Pick the rest the repository has; each adds to the download.'
+      : 'C# is in every image. Pick the rest the repository has; each adds to the download.';
     const url = new URL(name + '.json', this.api);
     let answer, index;
     try {
@@ -137,6 +163,11 @@ class CclSetup extends HTMLElement {
       return;
     }
     if (choice !== this.choice()) return; // a later choice is already on its way
+
+    if (native) {
+      this.showNative(answer, index, parts === 'core' ? [] : parts.split('-'), url);
+      return;
+    }
 
     // The answers name the whole image; the reader's languages pick a smaller one (index.json, images), written in its place.
     const image = index.images && index.images[parts];
@@ -173,12 +204,68 @@ class CclSetup extends HTMLElement {
     out.push(el('ul', {}, ...answer.notes.map((n) => el('li', {}, withCode(fit(n))))));
     const ai = 'Set up the Canine Code Linter in this repository, following ' + url.href
       + (image ? ', with the image ' + image.image : '') + '.';
-    out.push(el('div', { class: 'ccl-ai' },
+    out.push(this.forAi(ai));
+    this.out.replaceChildren(...out);
+  }
+
+  // CCL without Docker: the parts for the reader's languages on their platform, each with its measured size and what it needs on the
+  // machine (index.json, native), and the answer's command with those parts written into it.
+  showNative(answer, index, chosen, url) {
+    const platform = index.native && index.native.platforms[answer.native.platform];
+    if (!platform) {
+      this.out.replaceChildren(el('p', {}, 'CCL without Docker is not in the setup index yet. Every answer is listed in ',
+        el('a', { href: new URL('index.json', this.api).href, text: 'the setup index' }), '.'));
+      return;
+    }
+    const all = answer.fill.length ? answer.fill[0].text : 'core';
+    const parts = ['core', ...chosen];
+    const fit = (text) => String(text).split(`parts="${all}"`).join(`parts="${parts.join(' ')}"`);
+    const out = [];
+    const sized = parts.map((p) => platform.parts[p]);
+    const box = el('div', { class: 'ccl-image' }, el('p', {}, `CCL ${index.native.version} for ${platform.title}, the parts `,
+      el('code', { text: parts.join(' ') }), '.'));
+    if (sized.every((p) => p && p.download)) {
+      const total = sized.reduce((sum, p) => sum + p.download, 0);
+      const unpacked = sized.reduce((sum, p) => sum + p.unpacked, 0);
+      box.append(el('p', {}, `Download: ${mb(total)} (${parts.map((p) => `${p} ${mb(platform.parts[p].download)}`).join(', ')}); `
+        + `${mb(unpacked)} on disk.`));
+    }
+    const needs = parts.filter((p) => platform.parts[p] && platform.parts[p].needs);
+    box.append(needs.length
+      ? el('div', {}, el('p', { text: 'It also needs on this machine:' }),
+        el('ul', {}, ...needs.map((p) => el('li', {}, 'your own ' + platform.parts[p].needs))))
+      : el('p', { text: 'Nothing else on this machine besides git.' }));
+    out.push(box);
+    for (const f of answer.files) {
+      out.push(el('div', { class: 'ccl-file' },
+        el('div', { class: 'ccl-head' }, el('h3', { text: f.path }), this.copy(f.content, 'Copy ' + f.path)),
+        el('p', { class: 'ccl-when' }, 'If it is there already: ', withCode(f.whenExists)),
+        el('pre', { class: 'ip-code', tabindex: '0', role: 'region', 'aria-label': f.path }, el('code', { text: f.content }))));
+    }
+    const text = fit(answer.commands.join('\n'));
+    out.push(el('div', { class: 'ccl-file' },
+      el('div', { class: 'ccl-head' }, el('h3', { text: 'Run once' }), this.copy(text, 'Copy the commands')),
+      el('p', { class: 'ccl-when' }, 'Fetches the parts, checks each against SHA256SUMS before unpacking it into ',
+        el('code', { text: `~/.local/share/ccl/${index.native.version}` }), ', and links ', el('code', { text: 'ccl' }), ' into ',
+        el('code', { text: '~/.local/bin' }), '.'),
+      el('pre', { class: 'ip-code', tabindex: '0', role: 'region', 'aria-label': 'Commands' }, el('code', { text }))));
+    const fill = answer.fill.slice(1);
+    if (fill.length) {
+      out.push(el('p', { class: 'ccl-when', text: 'Fill in:' }),
+        el('ul', {}, ...fill.map((x) => el('li', {}, el('code', { text: x.text }), ': ' + x.means))));
+    }
+    out.push(el('ul', {}, ...answer.notes.map((n) => el('li', {}, withCode(n)))));
+    out.push(this.forAi('Set up the Canine Code Linter in this repository, without Docker, following ' + url.href
+      + ', with the parts ' + parts.join(' ') + '.'));
+    this.out.replaceChildren(...out);
+  }
+
+  forAi(ai) {
+    return el('div', { class: 'ccl-ai' },
       el('p', {}, el('strong', { text: 'Or let your AI do it.' }), ' Tell it:'),
       el('p', {}, el('code', { text: ai })),
       this.copy(ai, 'Copy the sentence for your AI'),
-      el('p', { class: 'ccl-when' }, 'Every choice at once, for tools: ', el('a', { href: new URL('index.json', this.api).href, text: 'index.json' }), '.')));
-    this.out.replaceChildren(...out);
+      el('p', { class: 'ccl-when' }, 'Every choice at once, for tools: ', el('a', { href: new URL('index.json', this.api).href, text: 'index.json' }), '.'));
   }
 
   copy(text, label) {
