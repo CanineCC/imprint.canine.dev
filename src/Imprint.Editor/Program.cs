@@ -130,7 +130,8 @@ builder.Services.AddSingleton(provider => new SitePreview(
     provider.GetRequiredService<Imprint.Authoring.Projections.SiteOverview>(),
     provider.GetRequiredService<Imprint.EventSourcing.ProjectionEngine>(),
     previewRoot,
-    provider.GetRequiredService<ILoggerFactory>().CreateLogger<SitePreview>()));
+    provider.GetRequiredService<ILoggerFactory>().CreateLogger<SitePreview>(),
+    provider.GetRequiredService<DeployPathResolver>()));
 
 // Per-circuit (per browser tab) editor state and its write path.
 builder.Services.AddScoped<EditorSession>();

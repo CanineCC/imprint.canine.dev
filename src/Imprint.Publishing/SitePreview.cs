@@ -21,19 +21,23 @@ namespace Imprint.Publishing;
 /// render each site into its OWN preview folder and serve it under <c>/preview/{slug}/</c>,
 /// rewriting every root-absolute URL in the HTML to that prefix. Assets are streamed from
 /// the same folder, so the stylesheet, the fonts, the island bundles and their live
-/// <c>api-base</c> fetches all resolve. Rendering is on demand with a short freshness
-/// window; a first hit publishes, subsequent hits reuse the folder until it goes stale.
+/// <c>api-base</c> fetches all resolve. Rendering is on demand: a hit re-renders the site's
+/// authored pages only when an event has been committed since the last render, and its syndicated pages
+/// are read from the site's live output, never rendered here.
 /// </remarks>
 public sealed class SitePreview(
     SitePublisher publisher,
     SiteOverview siteOverview,
     ProjectionEngine projections,
     string previewRoot,
-    ILogger<SitePreview> logger)
+    ILogger<SitePreview> logger,
+    DeployPathResolver? deployPaths = null)
 {
-    private static readonly TimeSpan Freshness = TimeSpan.FromSeconds(5);
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Dictionary<string, DateTimeOffset> _renderedAt = new(StringComparer.Ordinal);
+
+    // The event position each site's preview folder was rendered at. A hit re-renders only when an event has been
+    // committed since: nothing changed means nothing to render, however long ago the last render was.
+    private readonly Dictionary<string, long> _renderedAt = new(StringComparer.Ordinal);
 
     /// <summary>A served preview file: the bytes and the content type to send.</summary>
     public sealed record PreviewFile(byte[] Bytes, string ContentType);
@@ -157,6 +161,11 @@ public sealed class SitePreview(
                 full = asDir;
                 relative = Path.Combine(path, "index.html");
             }
+            else if (LiveFile(siteId, path) is { } live)
+            {
+                // Not in the preview folder: a syndicated page (or one of its assets), served as the site has it live.
+                full = live;
+            }
             else
             {
                 return null;
@@ -183,20 +192,16 @@ public sealed class SitePreview(
         return new PreviewFile(bytes, contentType);
     }
 
-    // Render the site into its preview folder if we have never rendered it, or the last
-    // render is older than the freshness window (so edits show up on the next hit).
+    // Render the site into its preview folder if it has never been rendered, or an event has been committed since the
+    // last render (so an edit shows on the next hit, and a hit with nothing new is a file read).
     private async Task EnsureRendered(string slug, SiteId siteId)
     {
-        var now = DateTimeOffset.UtcNow;
-        if (_renderedAt.TryGetValue(slug, out var at) && now - at < Freshness)
-        {
-            return;
-        }
-
         await _gate.WaitAsync();
         try
         {
-            if (_renderedAt.TryGetValue(slug, out at) && now - at < Freshness)
+            await projections.CatchUp();
+            var position = projections.Position;
+            if (_renderedAt.TryGetValue(slug, out var at) && at == position)
             {
                 return;
             }
@@ -204,7 +209,6 @@ public sealed class SitePreview(
             // Preview reflects the latest AUTHORED state — catch the read models up first,
             // then render this one site to its own folder with no BaseUrl (origin-relative
             // output, which the rewrite then re-homes under /preview/{slug}/).
-            await projections.CatchUp();
             PruneUnderGate();
             if (siteOverview.Get(siteId) is { } aggregate)
             {
@@ -212,7 +216,10 @@ public sealed class SitePreview(
                 // "how will this look" is asking about the page tree or post they have NOT published
                 // yet, and every real deploy target still renders only what was approved.
                 var target = new PublishTarget(
-                    aggregate, Path.Combine(previewRoot, slug), BaseUrl: null, IncludeDrafts: true);
+                    aggregate, Path.Combine(previewRoot, slug), BaseUrl: null, IncludeDrafts: true,
+                    // Syndicated pages never carry a draft, and the CAI site has 27,079 of them: re-rendering them per
+                    // edit made a preview hit take 101 s. Serve() reads them from the site's live output instead.
+                    IncludeSyndicated: false);
                 var report = await publisher.Synchronize(target);
                 if (report.Errors.Count > 0)
                 {
@@ -221,12 +228,37 @@ public sealed class SitePreview(
                 }
             }
 
-            _renderedAt[slug] = DateTimeOffset.UtcNow;
+            _renderedAt[slug] = position;
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    // The file a request names in the site's live output: the Production environment's folder, or the last one listed.
+    private string? LiveFile(SiteId siteId, string path)
+    {
+        if (siteOverview.Get(siteId) is not { } site || site.Environments.Count == 0)
+        {
+            return null;
+        }
+
+        var environment = site.Environments.FirstOrDefault(e =>
+            string.Equals(e.Name, "Production", StringComparison.OrdinalIgnoreCase)) ?? site.Environments[^1];
+        var root = Path.GetFullPath(deployPaths?.Resolve(environment.Path) ?? environment.Path);
+        var rootWithSep = root + Path.DirectorySeparatorChar;
+        foreach (var candidate in new[] { path, Path.Combine(path, "index.html") })
+        {
+            var relative = string.IsNullOrEmpty(candidate) || candidate.EndsWith('/') ? candidate + "index.html" : candidate;
+            var full = Path.GetFullPath(Path.Combine(root, relative));
+            if (full.StartsWith(rootWithSep, StringComparison.Ordinal) && File.Exists(full))
+            {
+                return full;
+            }
+        }
+
+        return null;
     }
 
     private (string Slug, SiteId Id)? Resolve(string site)

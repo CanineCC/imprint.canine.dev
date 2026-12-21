@@ -23,7 +23,10 @@ namespace Imprint.Publishing;
 /// (published or not) and unpublished posts from their current markdown. Only the /preview
 /// plane sets this: a preview exists to answer "how will this look" BEFORE the decision to
 /// publish, and every real deploy target must show exactly what was approved.</param>
-public sealed record PublishTarget(Site Site, string OutputPath, string? BaseUrl, bool IncludeDrafts = false);
+/// <param name="IncludeSyndicated">False only for the preview plane: syndicated pages never carry a draft, so the preview
+/// serves them from the site's live output instead of re-rendering thousands of them on every edit.</param>
+public sealed record PublishTarget(
+    Site Site, string OutputPath, string? BaseUrl, bool IncludeDrafts = false, bool IncludeSyndicated = true);
 
 /// <summary>
 /// The file-system projection: keeps an output folder equal to "the published state of
@@ -71,7 +74,7 @@ public sealed class SitePublisher(
         gate.RunExclusive(async () =>
         {
             var pass = new Pass(
-                options, target.Site, target.OutputPath, target.BaseUrl, target.IncludeDrafts,
+                options, target.Site, target.OutputPath, target.BaseUrl, target.IncludeDrafts, target.IncludeSyndicated,
                 publishedContent, publishedPosts, syndicated,
                 assetLibrary, blockLibrary, widgetRegistry, mediaStore, loggerFactory, _logger,
                 prerenderSource);
@@ -93,6 +96,7 @@ public sealed class SitePublisher(
         string outputPath,
         string? baseUrl,
         bool includeDrafts,
+        bool includeSyndicated,
         PublishedContent publishedContent,
         PublishedPosts publishedPosts,
         SyndicatedPageStore syndicated,
@@ -360,7 +364,7 @@ public sealed class SitePublisher(
                 .. includeDrafts
                     ? publishedContent.AllForSiteWithDrafts(site.Id)
                     : publishedContent.AllForSite(site.Id),
-                .. SyndicatedPagesOf(site.Id),
+                .. includeSyndicated ? SyndicatedPagesOf(site.Id) : [],
                 .. PostPagesOf(),
             ];
             _pageById = _pages.ToDictionary(page => page.Id);
