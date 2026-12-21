@@ -2808,6 +2808,7 @@ public sealed class SitePublisher(
 
         private async Task Precompress(HashSet<string> desired, CancellationToken ct)
         {
+            var due = new List<(string Relative, string Full)>();
             foreach (var relative in desired.Where(f => Precompressor.IsCompressible(f)).Order(StringComparer.Ordinal))
             {
                 var full = FullPath(relative);
@@ -2835,9 +2836,32 @@ public sealed class SitePublisher(
                     continue;
                 }
 
-                var content = await File.ReadAllBytesAsync(full, ct);
-                await WriteIfChanged(relative + ".br", Precompressor.Brotli(content), ct);
-                await WriteIfChanged(relative + ".gz", Precompressor.Gzip(content), ct);
+                due.Add((relative, full));
+            }
+
+            // Compressing is the cost of a pass that touches every page: brotli at quality 11 over the CAI site's
+            // 27,102 pages took 16 minutes one file at a time, after a 30 s render (a navigation edit, 21 Dec 2026).
+            // The bytes are computed in parallel, a batch at a time so memory stays bounded; the writes stay in
+            // order on this thread, because WriteIfChanged keeps the pass's bookkeeping.
+            const int batch = 512;
+            var workers = Math.Max(1, Environment.ProcessorCount / 4);
+            for (var start = 0; start < due.Count; start += batch)
+            {
+                var slice = due.GetRange(start, Math.Min(batch, due.Count - start));
+                var compressed = new (byte[] Br, byte[] Gz)[slice.Count];
+                await Parallel.ForAsync(0, slice.Count,
+                    new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = ct },
+                    async (i, token) =>
+                    {
+                        var content = await File.ReadAllBytesAsync(slice[i].Full, token);
+                        compressed[i] = (Precompressor.Brotli(content), Precompressor.Gzip(content));
+                    });
+
+                for (var i = 0; i < slice.Count; i++)
+                {
+                    await WriteIfChanged(slice[i].Relative + ".br", compressed[i].Br, ct);
+                    await WriteIfChanged(slice[i].Relative + ".gz", compressed[i].Gz, ct);
+                }
             }
         }
 
