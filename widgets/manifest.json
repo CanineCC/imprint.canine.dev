@@ -1553,6 +1553,48 @@
     ]
   },
   {
+    "tag": "assert-extension-price",
+    "name": "Price of an Assert plan with an extension (rendered here)",
+    "description": "What an Assert plan costs with one extension on it, as one line for a card. The product works it out from its price list, which the admin console sets, so a price edit there re-renders the page; nothing is typed here.",
+    "bundle": "",
+    "placeholder": "The price is published here.",
+    "prerender": "{base}/api/public/pricing/assert?plan={plan}&extension={extension}",
+    "prerenderTemplate": "extension-price",
+    "props": [
+      {
+        "name": "base",
+        "label": "Product base URL (the host that serves /api/public)"
+      },
+      {
+        "name": "plan",
+        "label": "The plan's key (assert-pro)"
+      },
+      {
+        "name": "extension",
+        "label": "The extension's address in the register (ascertain)"
+      }
+    ]
+  },
+  {
+    "tag": "assure-extension-price",
+    "name": "Price of Assure with an extension (rendered here)",
+    "description": "What a repository on Assure costs with one extension on it, as one line for a card. The product works it out from its price list, which the admin console sets, so a price edit there re-renders the page; nothing is typed here.",
+    "bundle": "",
+    "placeholder": "The price is published here.",
+    "prerender": "{base}/api/public/pricing/assure?extension={extension}",
+    "prerenderTemplate": "extension-price",
+    "props": [
+      {
+        "name": "base",
+        "label": "Product base URL (the host that serves /api/public)"
+      },
+      {
+        "name": "extension",
+        "label": "The extension's address in the register (ascertain)"
+      }
+    ]
+  },
+  {
     "tag": "assure-pricing",
     "name": "Assure pricing (rendered here)",
     "description": "The Assure prices, fetched as data from the product and rendered in this site's own markup at publish time. A price edit in the product's console re-renders the page; nothing is typed here.",

@@ -33,6 +33,8 @@ public static class PrerenderTemplates
         ProductPricingTemplate.AssureName => ProductPricingTemplate.RenderAssure(body, language),
         ProductPricingTemplate.CcaName => ProductPricingTemplate.RenderCca(body),
         ProductPricingTemplate.AssayName => ProductPricingTemplate.RenderAssay(body),
+        // ★ The whole url: its query says which plan and which extension this card is about.
+        ProductPricingTemplate.ExtensionName => ProductPricingTemplate.RenderExtension(body, url),
         PricingTemplate.PlansName => PricingTemplate.RenderPlans(body),
         ScoreCardTemplate.Name => ScoreCardTemplate.Render(body, OriginOf(url)),
         ScoreCardTemplate.FullName => ScoreCardTemplate.RenderFull(body, OriginOf(url)),

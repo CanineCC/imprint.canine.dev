@@ -17,12 +17,12 @@ namespace Imprint.Publishing;
 /// <para>A price is printed exactly as the product formatted it (its <c>price</c> text): formatting a
 /// currency twice is how two pages come to disagree about what something costs. A payload with nothing
 /// on sale renders nothing, so the widget's placeholder stays rather than a page reading as free.</para>
-/// <para>★ ONLY CCA IS IN LINES (owner, 2026-11-01). Assert is priced per seat, Assure per repository, Assay per repository's report or
+/// <para>★ ONLY CCA IS IN LINES (owner, 2026-11-01). Assert is priced per team, Assure per repository, Assay per repository's report or
 /// year, so their prices never print a line figure, even when an older payload carries one.</para>
 /// </remarks>
 public static class ProductPricingTemplate
 {
-    /// <summary>Assert: the plans, priced per developer a month (each person who committed in the last 90 days).</summary>
+    /// <summary>Assert: the plans, priced per team a month, or a month for the plan that is one team.</summary>
     public const string AssertName = "assert-pricing";
 
     /// <summary>Assure: one price per repository a month.</summary>
@@ -33,6 +33,57 @@ public static class ProductPricingTemplate
 
     /// <summary>Assay: a yearly fee per repository from its rebuild cost, or a single report at a share of it.</summary>
     public const string AssayName = "assay-pricing";
+
+    /// <summary>A base product's price with one extension on it (ID0 on Assert or Assure), as one line for a card.</summary>
+    public const string ExtensionName = "extension-price";
+
+    /// <summary>
+    /// What a base product costs with one extension on it, or null when the payload has no such price. The base product serves it (its
+    /// catalogue price plus the extension's uplift, as billing works it out), so nothing is typed or added up here.
+    /// </summary>
+    /// <param name="json">The base product's <c>/api/public/pricing/{product}</c>.</param>
+    /// <param name="url">Where it was fetched: its query names the extension and, for a product with plans, the plan
+    /// (<c>?plan=assert-pro&amp;extension=ascertain</c>). It is in the url because a bake is keyed by the url and cannot see props.</param>
+    public static string? RenderExtension(string? json, string? url)
+    {
+        if (Parse(json) is not { } root || !Uri.TryCreate(url, UriKind.Absolute, out var from) || Query(from, "extension") is not { } extension)
+        {
+            return null;
+        }
+
+        var priced = root;
+        var unit = "per repository a month";
+        if (Query(from, "plan") is { } plan)
+        {
+            if (Named(root, "plans", "key", plan) is not { } sold)
+            {
+                return null;
+            }
+
+            priced = sold;
+            unit = Unit(sold);
+        }
+
+        if (Named(priced, "extensions", "slug", extension) is not { } one || Str(one, "price") is not { Length: > 0 } price)
+        {
+            return null;
+        }
+
+        var vat = !root.TryGetProperty("vatIncluded", out var v) ? "" : v.ValueKind == JsonValueKind.True ? ", VAT included" : ", excluding VAT";
+        return $"<p class=\"ip-price\">{Esc(price)}<span class=\"ip-price-unit\">{unit}{vat}</span></p>";
+    }
+
+    /// <summary>What an Assert plan's price is for: a team, or the plan's one team, a month.</summary>
+    private static string Unit(JsonElement plan) => Str(plan, "unit") == "team" ? "per team a month" : "a month";
+
+    private static JsonElement? Named(JsonElement root, string list, string key, string value) =>
+        root.TryGetProperty(list, out var items) && items.ValueKind == JsonValueKind.Array
+            ? items.EnumerateArray().Where(x => Str(x, key) == value).Select(static x => (JsonElement?)x).FirstOrDefault()
+            : null;
+
+    private static string? Query(Uri url, string name) =>
+        url.Query.TrimStart('?').Split('&').Select(static p => p.Split('=', 2)).FirstOrDefault(p => p.Length == 2 && p[0] == name && p[1].Length > 0)
+            is { } pair ? Uri.UnescapeDataString(pair[1]) : null;
 
     /// <summary>Assert's plans as cards, or null when none is on sale.</summary>
     public static string? RenderAssert(string? json)
@@ -53,7 +104,7 @@ public static class ProductPricingTemplate
         {
             html.Append("<div class=\"ip-stack\"><h3>").Append(Esc(Str(plan, "name"))).Append("</h3>");
             html.Append("<p class=\"ip-price\">").Append(Esc(Str(plan, "price")))
-                .Append("<span class=\"ip-price-unit\">per developer a month</span></p>");
+                .Append("<span class=\"ip-price-unit\">").Append(Unit(plan)).Append("</span></p>");
             if (Str(plan, "tagline") is { Length: > 0 } tagline)
             {
                 html.Append("<div class=\"ip-prose\"><p>").Append(Esc(tagline)).Append("</p></div>");
