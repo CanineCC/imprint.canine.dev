@@ -9,7 +9,7 @@ public sealed class ProductPricingTemplateTests
 {
     private const string AssertJson = """
         {"product":"assert","currency":"EUR","vatIncluded":false,"plans":[
-          {"key":"assert-standard","name":"Standard","tagline":"For the team doing the work.","priceEur":20,"price":"€20","unit":"month",
+          {"key":"assert-standard","name":"Standard","tagline":"For the team doing the work.","priceEur":20,"price":"€20","unit":"month","teams":1,
            "linesPerAuthorPerMonth":1000000,"features":["Core survey","Agent-fix loop"],
            "extensions":[{"slug":"sample","name":"Sample Pro","priceEur":30,"price":"€30"}]},
           {"key":"assert-pro","name":"Pro","tagline":"For a team that answers to someone outside it.","priceEur":40,"price":"€40","unit":"team",
@@ -52,7 +52,7 @@ public sealed class ProductPricingTemplateTests
         var html = ProductPricingTemplate.RenderAssert(AssertJson);
         Assert.NotNull(html);
         Assert.Contains("<h3>Standard</h3>", html);
-        Assert.Contains("€20<span class=\"ip-price-unit\">a month</span>", html);
+        Assert.Contains("€20<span class=\"ip-price-unit\">a month for one team</span>", html);
         Assert.Contains("€40<span class=\"ip-price-unit\">per team a month</span>", html);
         Assert.DoesNotContain("lines", html);   // only CCA is priced in lines, even when an older payload carries the figure
         // The payload's features are the catalogue's module names ("Core survey", "VIP queue"); the page states what each plan
@@ -61,9 +61,32 @@ public sealed class ProductPricingTemplateTests
         Assert.DoesNotContain("<li>", html);
     }
 
+    private const string OwnNetworkJson = """
+        {"onPrem":[
+          {"key":"CCA-ASSERT","name":"Assert Pro","purchasePriceEur":4800.0,"updateMonths":12,"renewalPriceEur":2400.0,"perTeam":true,"peoplePerTeam":20},
+          {"key":"CCA","name":"CCA","purchasePriceEur":30000.0,"updateMonths":12,"renewalPriceEur":15000.5,"perTeam":false}]}
+        """;
+
+    [Theory]
+    [InlineData("CCA-ASSERT", "€4,800", "per team for the first year, then €2,400 a year if you renew")]
+    [InlineData("CCA", "€30,000", "for the first year, then €15,000.50 a year if you renew")]
+    public void A_package_s_price_in_one_s_own_network_is_its_first_year_and_its_renewal(string package, string price, string unit) =>
+        Assert.Equal($"<p class=\"ip-price\">{price}<span class=\"ip-price-unit\">{unit}</span></p>",
+            PrerenderTemplates.Render("own-network-price", OwnNetworkJson, "https://app.example/api/public/pricing?package=" + package));
+
+    [Theory]
+    [InlineData("?package=GONE")]
+    [InlineData("?package=")]
+    [InlineData("")]
+    public void A_package_that_is_not_offered_renders_nothing_so_the_placeholder_stays(string query)
+    {
+        Assert.Null(ProductPricingTemplate.RenderOwnNetwork(OwnNetworkJson, "https://app.example/api/public/pricing" + query));
+        Assert.Null(ProductPricingTemplate.RenderOwnNetwork("""{"onPrem":[{"key":"CCA","purchasePriceEur":0}]}""", "https://app.example/api/public/pricing?package=CCA"));
+    }
+
     [Theory]
     [InlineData("assert?plan=assert-pro&extension=sample", "€60", "per team a month, excluding VAT")]
-    [InlineData("assert?plan=assert-standard&extension=sample", "€30", "a month, excluding VAT")]
+    [InlineData("assert?plan=assert-standard&extension=sample", "€30", "a month for one team, excluding VAT")]
     [InlineData("assure?extension=sample", "€15", "per repository a month, VAT included")]
     public void An_extension_s_price_is_the_one_the_product_works_out(string path, string price, string unit)
     {

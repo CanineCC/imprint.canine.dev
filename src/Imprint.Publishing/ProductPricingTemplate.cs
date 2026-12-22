@@ -74,7 +74,35 @@ public static class ProductPricingTemplate
     }
 
     /// <summary>What an Assert plan's price is for: a team, or the plan's one team, a month.</summary>
-    private static string Unit(JsonElement plan) => Str(plan, "unit") == "team" ? "per team a month" : "a month";
+    private static string Unit(JsonElement plan) =>
+        Str(plan, "unit") == "team" ? "per team a month" : Long(plan, "teams") == 1 ? "a month for one team" : "a month";
+
+    /// <summary>What one package costs in the customer's own network, as one line for a card.</summary>
+    public const string OwnNetworkName = "own-network-price";
+
+    /// <summary>
+    /// One self-hosted package's price, or null when the payload does not offer it: the first year, updates included, and a renewal.
+    /// </summary>
+    /// <param name="json">The product's <c>/api/public/pricing</c>, whose <c>onPrem</c> rows the console's Enterprise page sets.</param>
+    /// <param name="url">Where it was fetched: its query names the package (<c>?package=CCA-ASSERT</c>), as <see cref="RenderExtension"/>.</param>
+    public static string? RenderOwnNetwork(string? json, string? url)
+    {
+        if (Parse(json) is not { } root || !Uri.TryCreate(url, UriKind.Absolute, out var from) || Query(from, "package") is not { } package
+            || Named(root, "onPrem", "key", package) is not { } row || Eur(row, "purchasePriceEur") is not { } first)
+        {
+            return null;
+        }
+
+        var per = row.TryGetProperty("perTeam", out var t) && t.ValueKind == JsonValueKind.True ? "per team " : "";
+        var renewal = Eur(row, "renewalPriceEur") is { } half ? $", then {half} a year if you renew" : "";
+        return $"<p class=\"ip-price\">{Esc(first)}<span class=\"ip-price-unit\">{per}for the first year{Esc(renewal)}</span></p>";
+    }
+
+    /// <summary>A positive amount as every price here is printed: whole euros, or to the cent when it has cents.</summary>
+    private static string? Eur(JsonElement row, string name) =>
+        row.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out var eur) && eur > 0
+            ? "€" + eur.ToString(eur == decimal.Truncate(eur) ? "#,##0" : "#,##0.00", CultureInfo.InvariantCulture)
+            : null;
 
     private static JsonElement? Named(JsonElement root, string list, string key, string value) =>
         root.TryGetProperty(list, out var items) && items.ValueKind == JsonValueKind.Array

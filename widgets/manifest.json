@@ -1553,6 +1553,25 @@
     ]
   },
   {
+    "tag": "own-network-price",
+    "name": "Price in the customer's own network (rendered here)",
+    "description": "What one package costs as an installation in the customer's own network, as one line for a card: the first year and a renewal. Read from the packages the admin console sets, so a price edit there re-renders the page; nothing is typed here.",
+    "bundle": "",
+    "placeholder": "The price is published here.",
+    "prerender": "{base}/api/public/pricing?package={package}",
+    "prerenderTemplate": "own-network-price",
+    "props": [
+      {
+        "name": "base",
+        "label": "Product base URL (the host that serves /api/public)"
+      },
+      {
+        "name": "package",
+        "label": "The package's key (CCA-ASSERT)"
+      }
+    ]
+  },
+  {
     "tag": "assert-extension-price",
     "name": "Price of an Assert plan with an extension (rendered here)",
     "description": "What an Assert plan costs with one extension on it, as one line for a card. The product works it out from its price list, which the admin console sets, so a price edit there re-renders the page; nothing is typed here.",
