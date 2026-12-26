@@ -37,4 +37,21 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<PublisherHostedService>();
         return services;
     }
+
+    /// <summary>
+    /// Tell search engines through IndexNow what each publish changed. Separate from <see cref="AddImprintPublishing"/>
+    /// because only the installation readers are served from may do it: a developer's copy of the same data must not.
+    /// </summary>
+    public static IServiceCollection AddImprintIndexNow(this IServiceCollection services, IndexNowOptions? options = null)
+    {
+        services.AddSingleton(options ?? new IndexNowOptions());
+        services.AddHttpClient(IndexNowAnnouncer.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("imprint-publisher/1.0 (+indexnow)");
+        });
+        services.AddSingleton<IndexNowAnnouncer>();
+        services.AddHostedService(provider => provider.GetRequiredService<IndexNowAnnouncer>());
+        return services;
+    }
 }

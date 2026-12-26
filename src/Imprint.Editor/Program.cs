@@ -112,6 +112,10 @@ builder.Services.AddImprintPublishing(new PublishingOptions
     WidgetsDirectory = widgetsDirectory,
     BaseUrl = builder.Configuration["ImprintBaseUrl"],
 });
+if (builder.Environment.IsProduction() && builder.Configuration.GetValue("Imprint:IndexNow", true))
+{
+    builder.Services.AddImprintIndexNow();
+}
 
 // The merged catalog is built-in widgets ∪ approved submissions, so it needs the
 // WidgetRegistry read model (auto-registered by AddImprintAuthoring's projection scan).

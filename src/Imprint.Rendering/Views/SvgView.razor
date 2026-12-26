@@ -12,12 +12,12 @@
     @* Both renditions inline; CSS (imprint-base.css) reveals exactly one by colour
        scheme, zero JS. The dark copy is aria-hidden and unnamed so assistive tech
        announces the graphic once, from the light copy. *@
-    <div class="ip-svg ip-img-light" @attributes="SvgAttributes(info, isDark: false)">@((MarkupString)svg)</div>
+    <div class="ip-svg ip-img-light" @attributes="SvgAttributes(info, isDark: false)">@((MarkupString)InlineSvgName.InsideNamed(svg))</div>
     <div class="ip-svg ip-img-dark" @attributes="SvgAttributes(info, isDark: true)">@((MarkupString)darkSvg)</div>
   }
   else
   {
-    <div class="ip-svg" @attributes="SvgAttributes(info, isDark: false)">@((MarkupString)svg)</div>
+    <div class="ip-svg" @attributes="SvgAttributes(info, isDark: false)">@((MarkupString)InlineSvgName.InsideNamed(svg))</div>
   }
 }
 else if (IsEditor)

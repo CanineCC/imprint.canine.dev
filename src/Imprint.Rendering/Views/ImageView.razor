@@ -151,6 +151,7 @@
       {
         builder.AddAttribute(seq + 3, "role", "img");
         builder.AddAttribute(seq + 4, "aria-label", alt);
+        svg = InlineSvgName.InsideNamed(svg);
       }
 
       // Selection attributes ride the light rendition only — one hit-target per node.

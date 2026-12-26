@@ -25,8 +25,11 @@ namespace Imprint.Publishing;
 /// publish, and every real deploy target must show exactly what was approved.</param>
 /// <param name="IncludeSyndicated">False only for the preview plane: syndicated pages never carry a draft, so the preview
 /// serves them from the site's live output instead of re-rendering thousands of them on every edit.</param>
+/// <param name="Announce">True only for the folder readers are served from: search engines are told what changed there
+/// (<see cref="IndexNowAnnouncer"/>). A Test or Staging folder may have a public address too, and is never announced.</param>
 public sealed record PublishTarget(
-    Site Site, string OutputPath, string? BaseUrl, bool IncludeDrafts = false, bool IncludeSyndicated = true);
+    Site Site, string OutputPath, string? BaseUrl, bool IncludeDrafts = false, bool IncludeSyndicated = true,
+    bool Announce = false);
 
 /// <summary>
 /// The file-system projection: keeps an output folder equal to "the published state of
@@ -50,7 +53,8 @@ public sealed class SitePublisher(
     PublisherStatus status,
     PublishGate gate,
     ILoggerFactory loggerFactory,
-    IWidgetPrerenderSource? prerenderSource = null)
+    IWidgetPrerenderSource? prerenderSource = null,
+    IndexNowAnnouncer? announcer = null)
 {
     private readonly ILogger _logger = loggerFactory.CreateLogger<SitePublisher>();
 
@@ -66,7 +70,7 @@ public sealed class SitePublisher(
             // Nothing exists to publish yet; report empty (the folder is left untouched
             // by the pass, which never runs) rather than sweeping a real output away.
             ? Task.FromResult(new PublishReport(0, 0, 0, 0, [], DateTimeOffset.UtcNow, TimeSpan.Zero))
-            : Synchronize(new PublishTarget(site, options.OutputPath, options.BaseUrl), ct);
+            : Synchronize(new PublishTarget(site, options.OutputPath, options.BaseUrl, Announce: true), ct);
     }
 
     /// <summary>Render one site's published content to one output folder — the per-site, per-environment projection.</summary>
@@ -77,9 +81,16 @@ public sealed class SitePublisher(
                 options, target.Site, target.OutputPath, target.BaseUrl, target.IncludeDrafts, target.IncludeSyndicated,
                 publishedContent, publishedPosts, syndicated,
                 assetLibrary, blockLibrary, widgetRegistry, mediaStore, loggerFactory, _logger,
-                prerenderSource);
+                prerenderSource,
+                // The key file travels with every real output, so a promoted copy carries it too.
+                announcer is null || target.IncludeDrafts ? null : IndexNowKey.For(target.Site.Id));
             var report = await pass.Run(ct);
             status.Record(report);
+            if (target.Announce)
+            {
+                announcer?.Announce(target.Site.Id, target.BaseUrl, report.ChangedPaths);
+            }
+
             return report;
         }, ct);
 
@@ -106,7 +117,8 @@ public sealed class SitePublisher(
         IMediaStore mediaStore,
         ILoggerFactory loggerFactory,
         ILogger logger,
-        IWidgetPrerenderSource? prerenderSource)
+        IWidgetPrerenderSource? prerenderSource,
+        string? indexNowKey)
     {
         private sealed record PagePlan(
             PublishedPage Page,
@@ -459,6 +471,11 @@ public sealed class SitePublisher(
             await WriteIfChanged(_cssFile, cssBytes, ct);
             await WriteIfChanged("sitemap.xml", Encoding.UTF8.GetBytes(BuildSitemap(plans)), ct);
             await WriteIfChanged("robots.txt", Encoding.UTF8.GetBytes(BuildRobots()), ct);
+            if (indexNowKey is not null)
+            {
+                await WriteIfChanged(indexNowKey + ".txt", Encoding.UTF8.GetBytes(indexNowKey), ct);
+            }
+
             if (_faviconSvg is { } favicon)
             {
                 await WriteIfChanged("favicon.svg", Encoding.UTF8.GetBytes(favicon), ct);
@@ -493,7 +510,8 @@ public sealed class SitePublisher(
 
             // ---- the checkpoint is written last: a crash before this point leaves the
             // old manifest in place, and the next pass simply redoes the missing work.
-            await WriteIfChanged(PublishManifest.FileName, BuildManifest(plans, cssHash).ToUtf8Json(), ct);
+            var manifest = BuildManifest(plans, cssHash);
+            await WriteIfChanged(PublishManifest.FileName, manifest.ToUtf8Json(), ct);
 
             // A set, not a scan per key: on a site of 27,000 syndicated pages the scan was 730 M string
             // compares and most of a 100 s preview render.
@@ -508,6 +526,7 @@ public sealed class SitePublisher(
                 DateTimeOffset.UtcNow, Stopwatch.GetElapsedTime(startedTimestamp))
             {
                 StaleBakes = _staleBakes,
+                ChangedPaths = manifest.PathsChangedSince(oldManifest),
             };
         }
 
@@ -2743,6 +2762,11 @@ public sealed class SitePublisher(
             Keep("sitemap.xml");
             Keep("robots.txt");
             Keep("llms.txt");
+            if (indexNowKey is not null)
+            {
+                Keep(indexNowKey + ".txt");
+            }
+
             if (_faviconSvg is not null)
             {
                 Keep("favicon.svg");

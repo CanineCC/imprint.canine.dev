@@ -101,9 +101,11 @@ public static class ResourceCenterTemplates
     }
 
     /// <summary>The search button among the header's actions; shown once the palette's island is live.</summary>
+    /// <remarks>Its name is the word a reader sees, so a person who speaks to their computer can say it (WCAG 2.5.3).
+    /// On a narrow screen the word is hidden from sight only, and the shortcut, which needs a keyboard, goes away.</remarks>
     public static string HeaderSearch() =>
-        "<button type=\"button\" class=\"rc-kbtn\" data-rc-search aria-label=\"Search\">" + Icon("search", 15)
-        + "<span class=\"rc-lbl\">Search</span><span class=\"rc-kbd\">⌘K</span></button>";
+        "<button type=\"button\" class=\"rc-kbtn\" data-rc-search>" + Icon("search", 15)
+        + "<span class=\"rc-lbl\">Search</span><span class=\"rc-kbd\" aria-hidden=\"true\">⌘K</span></button>";
 
     // ------------------------------------------------------------------ the index
 

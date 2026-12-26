@@ -31,7 +31,8 @@ public sealed class SiteDeployService(
     SiteOverview sites,
     DeployPathResolver paths,
     PublishGate gate,
-    ILogger<SiteDeployService> logger)
+    ILogger<SiteDeployService> logger,
+    IndexNowAnnouncer? announcer = null)
 {
     /// <summary>Render the site's published content into the named environment's folder.</summary>
     public async Task<PublishReport> PublishToEnvironment(
@@ -46,7 +47,8 @@ public sealed class SiteDeployService(
         // THAT environment's public origin. Without one, output stays root-relative —
         // origin-portable, the long-standing default. Never a global BaseUrl, which
         // would be wrong for every site but one.
-        return await publisher.Synchronize(new PublishTarget(site, folder, environment.BaseUrl), ct);
+        return await publisher.Synchronize(new PublishTarget(
+            site, folder, environment.BaseUrl, Announce: IsLast(site, environment)), ct);
     }
 
     /// <summary>
@@ -61,7 +63,7 @@ public sealed class SiteDeployService(
         SiteId siteId, string fromEnvironment, string toEnvironment, CancellationToken ct = default)
     {
         var (_, from) = Resolve(siteId, fromEnvironment);
-        var (_, to) = Resolve(siteId, toEnvironment);
+        var (site, to) = Resolve(siteId, toEnvironment);
         var fromFolder = paths.Resolve(from.Path);
         var toFolder = paths.Resolve(to.Path);
 
@@ -89,8 +91,24 @@ public sealed class SiteDeployService(
         // auto-sync background pass continuously rewrites, and writes the destination — two
         // writers over one folder must not overlap, or a promotion captures a torn
         // half-rendered snapshot (or crashes on a file swept mid-copy).
-        await gate.RunExclusive(() => Task.Run(() => Mirror(fromFolder, toFolder, ct), ct), ct);
+        var changed = await gate.RunExclusive(() => Task.Run(() =>
+        {
+            var before = ManifestIn(toFolder);
+            Mirror(fromFolder, toFolder, ct);
+            return ManifestIn(toFolder).PathsChangedSince(before);
+        }, ct), ct);
+        if (IsLast(site, to))
+        {
+            announcer?.Announce(siteId, to.BaseUrl, changed);
+        }
     }
+
+    private static PublishManifest ManifestIn(string folder) =>
+        PublishManifest.Load(Path.Combine(folder, PublishManifest.FileName)) ?? new PublishManifest();
+
+    /// <summary>The last environment of the pipeline is the one readers are served from.</summary>
+    private static bool IsLast(Site site, DeployEnvironment environment) =>
+        string.Equals(site.Environments[^1].Name, environment.Name, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The live status of every environment configured on a site, in promotion order.</summary>
     public IReadOnlyList<EnvironmentDeployStatus> StatusOf(SiteId siteId)

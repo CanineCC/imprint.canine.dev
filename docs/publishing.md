@@ -21,6 +21,7 @@ the site, rendered". Deleting the directory and replaying produces the same byte
 ├── sitemap.xml, robots.txt
 ├── llms.txt                        # the index a model reads: what this site is, page by page
 ├── llms-full.txt                   # the corpus: every page's prose, default locale, one file
+├── {key}.txt                      # the site's IndexNow key (production only, see §IndexNow)
 ├── publish-manifest.json           # the projection's durable checkpoint
 └── *.br / *.gz                     # precompressed siblings for text files
 ```
@@ -169,6 +170,23 @@ Staleness rules (drive both auto-republish and the editor's badges):
 
 The publisher never throws at the editor: a page render failure (e.g. slug collision)
 lands in the manifest as `"error": "…"` and surfaces in the editor status bar.
+
+## IndexNow (telling search engines what changed)
+
+After a publish, `IndexNowAnnouncer` tells the search engines behind [IndexNow](https://www.indexnow.org) (Bing and
+others; Google does not take part) which pages were added, changed or removed.
+
+- **The key** proves the site is ours. It is public by design, so it is derived from the site's id (`IndexNowKey`) and
+  written to `{key}.txt` at the root of every real output. Nothing has to be set up.
+- **What counts as changed** is what the page itself says: its content, address, pictures and links
+  (`PublishManifest.PathsChangedSince`). A new stylesheet, menu or renderer re-renders every page and announces none,
+  and neither does a figure fetched from another service. A site that is published for the first time is announced whole.
+- **Only what readers see** is announced: the site's one environment, or the last one when there are several. A preview
+  and a Test environment never are, and an address without `https` is not either.
+- **The site must answer with its own key first.** A copy of the data on another machine announces nothing.
+- **A publish never waits for it.** Changes are gathered for two minutes, sent in messages of at most 10,000 addresses,
+  tried five times and then dropped with a warning in the log: the sitemap lists the same pages.
+- It runs in production only. Turn it off with `Imprint:IndexNow=false`.
 
 ## Imprint.Site (the host)
 

@@ -538,6 +538,9 @@ public sealed class ResourceCenterPublishingTests
             Assert.Contains("<small class=\"rc-by\">by Canine Development</small>", html, StringComparison.Ordinal);
             Assert.Contains("href=\"/?product=assert#rc-index\"", html, StringComparison.Ordinal);
             Assert.Contains("data-rc-search", html, StringComparison.Ordinal);
+            // Its name is the word on it (WCAG 2.5.3); the shortcut is for the eye.
+            Assert.Contains("data-rc-search><svg", html, StringComparison.Ordinal);
+            Assert.Contains("<span class=\"rc-lbl\">Search</span><span class=\"rc-kbd\" aria-hidden=\"true\">", html, StringComparison.Ordinal);
             Assert.Contains("<rc-search", html, StringComparison.Ordinal);
         }
 

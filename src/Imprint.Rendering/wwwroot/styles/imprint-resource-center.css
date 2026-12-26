@@ -368,7 +368,8 @@ html:not(.rc-search-ready) [data-rc-search] { visibility: hidden; }
   .rc-bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rc-bento-grid > .rc-card, .rc-bento-grid > .rc-feature { grid-column: span 2; grid-row: auto; }
   .rc-nav { display: none; }
-  .rc-kbtn .rc-lbl { display: none; }
+  .rc-kbtn .rc-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rc-kbtn .rc-kbd { display: none; }
   .ip-page .ip-ap-article > .ip-stack > .ip-prose:not(.ip-kicker) { font-size: 18px; }
 }
 @media (max-width: 640px) { .rc-qmarks { grid-template-columns: minmax(0, 1fr); } .rc-qmarks li:nth-child(n+5) { display: none; } }

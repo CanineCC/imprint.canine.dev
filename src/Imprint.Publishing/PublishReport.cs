@@ -29,6 +29,9 @@ public sealed record PublishReport(
     /// </remarks>
     public int StaleBakes { get; init; }
 
+    /// <summary>The public paths this publish added, changed or removed (<see cref="PublishManifest.PathsChangedSince"/>).</summary>
+    public IReadOnlyList<string> ChangedPaths { get; init; } = [];
+
     /// <summary>A per-page failure (e.g. a slug collision) — recorded, never thrown.</summary>
     public sealed record PageError(PageId PageId, string Message);
 }

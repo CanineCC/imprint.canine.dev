@@ -80,6 +80,43 @@ public sealed record PublishManifest
         public string? Error { get; init; }
     }
 
+    /// <summary>
+    /// The public paths whose page was added, changed or removed since <paramref name="before"/>, in order. Only what
+    /// the page itself says counts: a new stylesheet, renderer or menu re-renders every page without making any of them
+    /// news, and a figure fetched from another service (a <c>bake:</c> token) moves on its own all day.
+    /// </summary>
+    public IReadOnlyList<string> PathsChangedSince(PublishManifest before)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        var changed = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var (id, page) in Pages)
+        {
+            var old = before.Pages.GetValueOrDefault(id);
+            if (old is null
+                || old.PublishedVersion != page.PublishedVersion
+                || !old.Paths.SequenceEqual(page.Paths, StringComparer.Ordinal)
+                || !old.AssetHashes.SequenceEqual(page.AssetHashes, StringComparer.Ordinal)
+                || !Own(old).SequenceEqual(Own(page), StringComparer.Ordinal))
+            {
+                changed.UnionWith(page.Paths);
+                changed.UnionWith(old?.Paths ?? []);
+            }
+        }
+
+        foreach (var (id, old) in before.Pages)
+        {
+            if (!Pages.ContainsKey(id))
+            {
+                changed.UnionWith(old.Paths);
+            }
+        }
+
+        return [.. changed];
+
+        static IEnumerable<string> Own(PageEntry page) =>
+            page.Dependencies.Where(token => !token.StartsWith("bake:", StringComparison.Ordinal));
+    }
+
     public byte[] ToUtf8Json() => JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
 
     /// <summary>

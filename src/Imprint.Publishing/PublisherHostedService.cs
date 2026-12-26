@@ -179,7 +179,9 @@ public sealed class PublisherHostedService(
                     // unset keeps output root-relative and origin-portable. Never a single
                     // global BaseUrl, which would be wrong for every site but one (see
                     // SiteDeployService and multi-site-saas.md).
-                    targets.Add(new PublishTarget(site, paths.Resolve(environment.Path), environment.BaseUrl));
+                    targets.Add(new PublishTarget(site, paths.Resolve(environment.Path), environment.BaseUrl,
+                        // With more than one environment, the first is where changes are tried, not what readers see.
+                        Announce: environments.Count == 1));
                 }
                 catch (Exception e) when (e is InvalidOperationException or ArgumentException)
                 {
@@ -192,7 +194,7 @@ public sealed class PublisherHostedService(
             {
                 // The legacy single-site fallback keeps the global BaseUrl, which is
                 // correct precisely because there is exactly one site in this branch.
-                targets.Add(new PublishTarget(site, options.OutputPath, options.BaseUrl));
+                targets.Add(new PublishTarget(site, options.OutputPath, options.BaseUrl, Announce: true));
             }
         }
 
