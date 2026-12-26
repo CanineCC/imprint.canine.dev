@@ -185,7 +185,7 @@ others; Google does not take part) which pages were added, changed or removed.
   and a Test environment never are, and an address without `https` is not either.
 - **The site must answer with its own key first.** A copy of the data on another machine announces nothing.
 - **A publish never waits for it.** Changes are gathered for two minutes, sent in messages of at most 10,000 addresses,
-  tried five times and then dropped with a warning in the log: the sitemap lists the same pages.
+  tried five times (a key is refused with 403 the first time it is seen, and looked up afterwards) and then dropped with a warning in the log: the sitemap lists the same pages.
 - It runs in production only. Turn it off with `Imprint:IndexNow=false`.
 
 ## Imprint.Site (the host)

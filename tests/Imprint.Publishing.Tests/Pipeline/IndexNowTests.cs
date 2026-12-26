@@ -217,11 +217,14 @@ public sealed class IndexNowTests
         Assert.Equal(3, scene.Internet.KeyLookups); // tried as often as allowed, then given up
     }
 
-    [Fact]
-    public async Task A_busy_IndexNow_gets_the_same_pages_again_and_a_refusal_is_final()
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.Forbidden)] // the first message with a new key: it is looked up only after the refusal
+    [InlineData(HttpStatusCode.BadGateway)]
+    public async Task An_answer_that_may_change_gets_the_same_pages_again_and_a_refusal_is_final(HttpStatusCode first)
     {
         await using var scene = await Start();
-        scene.Internet.Answers.Enqueue(HttpStatusCode.TooManyRequests);
+        scene.Internet.Answers.Enqueue(first);
         await scene.Host.Deploy.PublishToEnvironment(scene.Site, "Production");
         Assert.Equal(scene.Internet.NextUrls(), scene.Internet.NextUrls());
 

@@ -161,7 +161,10 @@ public sealed class IndexNowAnnouncer(
                     ct);
                 if (!answer.IsSuccessStatusCode)
                 {
-                    var again = answer.StatusCode == HttpStatusCode.TooManyRequests || (int)answer.StatusCode >= 500;
+                    // 403 is also how a key is met the first time: the message is refused, and the key file is fetched a
+                    // second later (seen on codeassuranceindex.info, 26 Dec 2026). The same message is taken afterwards.
+                    var again = answer.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden
+                        || (int)answer.StatusCode >= 500;
                     return (again ? Outcome.TryAgain : Outcome.Refused, $"it answered {(int)answer.StatusCode}.");
                 }
             }
