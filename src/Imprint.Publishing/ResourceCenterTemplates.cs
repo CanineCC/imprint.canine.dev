@@ -135,10 +135,11 @@ public static class ResourceCenterTemplates
 
         AppendIf(html, "<p class=\"rc-lede\">{0}</p>", props("lede"));
         // The search field. A button, because what it opens is the palette (rc-search); shown once that
-        // island is live, and until then it holds its place so nothing shifts when it appears.
-        html.Append("<button type=\"button\" class=\"rc-omni\" data-rc-search aria-label=\"Search everything\">").Append(Icon("search", 19))
-            .Append("<span class=\"rc-ph\">Search essays, papers, guides and docs</span><span class=\"rc-scope\">")
-            .Append("<span>essays</span><span>papers</span><span>guides</span><span>docs</span></span><span class=\"rc-kbd\">⌘K</span></button>");
+        // island is live, and until then it holds its place so nothing shifts when it appears. Its name is
+        // the sentence on it (WCAG 2.5.3); the four words and the shortcut beside it are for the eye.
+        html.Append("<button type=\"button\" class=\"rc-omni\" data-rc-search>").Append(Icon("search", 19))
+            .Append("<span class=\"rc-ph\">Search essays, papers, guides and docs</span><span class=\"rc-scope\" aria-hidden=\"true\">")
+            .Append("<span>essays</span><span>papers</span><span>guides</span><span>docs</span></span><span class=\"rc-kbd\" aria-hidden=\"true\">⌘K</span></button>");
         html.Append("</div>");
 
         if (articles.Count > 0)

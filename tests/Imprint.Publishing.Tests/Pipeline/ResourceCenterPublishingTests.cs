@@ -583,7 +583,7 @@ public sealed class ResourceCenterPublishingTests
         // The feature card lists the essay's own sections (B21's are its ten questions).
         Assert.Contains("<li>How many units were measured?</li>", html, StringComparison.Ordinal);
         Assert.Contains("<nav class=\"rc-latest\" aria-label=\"Latest\">", html, StringComparison.Ordinal);
-        Assert.Contains("class=\"rc-omni\"", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"rc-omni\" data-rc-search><svg", html, StringComparison.Ordinal);
     }
 }
 
