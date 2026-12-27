@@ -119,6 +119,7 @@ public sealed class IslandTextTemplatesTests
         var html = Draw("text-survey-list", new Dictionary<string, string> { ["projects"] = projects })!;
 
         Assert.Equal(IslandTextTemplates.MostProjects + 1, Regex.Matches(html, "<tr>").Count);
+        Assert.Contains("<div class=\"ip-fig-names\"><table", html, StringComparison.Ordinal);
         Assert.EndsWith("<p>The first 300 of 1,234.</p></div>", html, StringComparison.Ordinal);
     }
 

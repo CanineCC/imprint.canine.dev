@@ -149,6 +149,8 @@ internal static partial class IslandTextTemplates
             Esc(Str(p, "day")),
             FigureTemplates.One(Number(p, "score")!.Value),
         })]);
+        // ★ Only a project's name may break inside a word: on a phone a score or a date must stand whole.
+        html = html.Length == 0 ? "" : $"<div class=\"ip-fig-names\">{html}</div>";
         return all.Count > MostProjects ? html + $"<p>The first {MostProjects} of {all.Count.ToString("N0", CultureInfo.InvariantCulture)}.</p>" : html;
     }
 
