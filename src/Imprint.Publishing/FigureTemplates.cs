@@ -206,9 +206,10 @@ public static class FigureTemplates
             svg.Append($"<circle cx=\"{N(at[i].X)}%\" cy=\"{N(at[i].Y)}\" r=\"4.5\" fill=\"var(--accent)\" stroke=\"var(--bg)\" stroke-width=\"2\"><title>{Day(points[i].Day)}: {One(points[i].Score)}</title></circle>");
         }
 
-        foreach (var i in new[] { 0, at.Count - 1 })
+        // Each end's number stands on the side its line does not leave from.
+        foreach (var (i, next) in new[] { (0, 1), (at.Count - 1, at.Count - 2) })
         {
-            svg.Append($"<text x=\"{N(at[i].X)}%\" y=\"{N(at[i].Y - 10)}\" text-anchor=\"middle\" class=\"ip-fig-mark\">{One(points[i].Score)}</text>");
+            svg.Append($"<text x=\"{N(at[i].X)}%\" y=\"{N(at[i].Y + (at[next].Y < at[i].Y ? 20 : -10))}\" text-anchor=\"middle\" class=\"ip-fig-mark\">{One(points[i].Score)}</text>");
         }
 
         svg.Append("<line x1=\"0\" x2=\"100%\" y1=\"136\" y2=\"136\" stroke=\"var(--hairline)\"/>")

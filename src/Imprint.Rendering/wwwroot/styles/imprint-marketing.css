@@ -2029,7 +2029,7 @@ a.ip-linkcard:hover .ip-linkcard-label { color: var(--accent-ink); }
 /* ── FIGURES DRAWN BY THE PUBLISHER (FigureTemplates) ─────────────────────────
    No viewBox: x is a share of the column and y is pixels, so a figure follows the
    screen and its words keep their size. */
-.ip-fig { margin: 0 0 1.2rem; max-width: 52rem; }
+.ip-fig { margin: 0 0 1.6rem; max-width: 52rem; }
 .ip-fig > svg { display: block; overflow: visible; font-family: var(--font-ui); }
 .ip-fig-num { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
 .ip-fig-word { font-size: 12px; font-weight: 600; }
@@ -2059,6 +2059,7 @@ a.ip-linkcard:hover .ip-linkcard-label { color: var(--accent-ink); }
 .ip-fig-more > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--accent-ink); }
 .ip-fig-more table, .ip-fig-scores { width: 100%; max-width: 52rem; margin-top: 0.6rem; border-collapse: collapse; font-size: var(--fs-md); }
 .ip-fig-scores th { padding: 0.3rem 0; font-size: var(--fs-xs); font-weight: 500; text-align: left; color: var(--muted); }
+.ip-fig-scores a { color: var(--accent-ink); text-underline-offset: 0.2em; }
 .ip-fig-more td, .ip-fig-scores td { padding: 0.55rem 0; border-top: 1px solid var(--hairline); }
 .ip-fig-more td { vertical-align: top; font-size: var(--fs-sm); line-height: 1.5; color: var(--muted); }
 .ip-fig-more b { font-weight: 600; color: var(--heading); }

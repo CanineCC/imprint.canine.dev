@@ -124,6 +124,19 @@ public sealed class FigureTemplatesTests
     }
 
     [Fact]
+    public void The_line_never_crosses_the_number_at_either_end()
+    {
+        foreach (var (first, second) in new[] { (50, 60), (60, 50), (50, 50) })
+        {
+            var html = Draw(FigureTemplates.History, $$"""[{"date":"2026-01-01","score":{{first}}},{"date":"2026-01-11","score":{{second}}}]""")!;
+
+            var y = Xs(html, "cy=\"([0-9.]+)\"");
+            var label = Xs(html, " y=\"([0-9.]+)\" text-anchor=\"middle\" class=\"ip-fig-mark\"");
+            Assert.Equal(first < second ? [y[0] + 20, y[1] - 10] : first > second ? [y[0] - 10, y[1] + 20] : [y[0] - 10, y[1] - 10], label);
+        }
+    }
+
+    [Fact]
     public void Only_the_named_ones_own_bar_is_marked()
     {
         var html = Draw(FigureTemplates.Place, """{"counts":[1,2,3,4],"mark":100,"name":"top","of":"projects"}""")!;
