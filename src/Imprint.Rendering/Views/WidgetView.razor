@@ -41,7 +41,8 @@ else if (descriptor is not null)
     //   editor is excluded on purpose — its canvas shows the live island, and a bake there would be
     //   a second copy of the same data sitting under it.
     //   Resolved FIRST because it decides attributes as well as content.
-    var baked = editorAttributes ? null : (Prerendered(descriptor) ?? FromProps(descriptor));
+    //   A fallback is real content too, until (and unless) the widget's script runs.
+    var baked = editorAttributes ? null : (Prerendered(descriptor) ?? FromProps(descriptor.PropTemplate) ?? FromProps(descriptor.PropFallback));
 
     builder.OpenElement(0, descriptor.Tag);
 
@@ -161,8 +162,8 @@ else if (descriptor is not null)
   /// keyed it by, through the same resolver, so the two cannot drift apart.</summary>
   /// <summary>This site's markup for a widget rendered from its OWN props — no fetch, no cache,
   /// because there is nothing to share between instances and nothing to amortise.</summary>
-  private string? FromProps(WidgetDescriptor descriptor) =>
-    Ctx.RenderFromProps is { } render && descriptor.PropTemplate is { Length: > 0 } template
+  private string? FromProps(string? template) =>
+    Ctx.RenderFromProps is { } render && template is { Length: > 0 }
       ? render(template, Node.Props.Get)
       : null;
 

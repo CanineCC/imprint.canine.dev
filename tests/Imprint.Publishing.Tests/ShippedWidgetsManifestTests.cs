@@ -11,7 +11,7 @@ namespace Imprint.Publishing.Tests;
 /// </summary>
 public sealed class ShippedWidgetsManifestTests
 {
-    private static string ManifestPath()
+    internal static string ManifestPath()
     {
         // Walk up from the test bin dir to the repo's widgets/manifest.json — the same
         // discovery the editor's ResolveWidgetsDirectory performs at startup.

@@ -78,6 +78,9 @@ public static class PrerenderTemplates
         FigureTemplates.Scale or FigureTemplates.Facts or FigureTemplates.Bars or FigureTemplates.Checks
             or FigureTemplates.Areas or FigureTemplates.History or FigureTemplates.Place
             or FigureTemplates.Scores => FigureTemplates.Render(name, props),
+        IslandTextTemplates.Overview or IslandTextTemplates.FigureBand or IslandTextTemplates.ShareBars
+            or IslandTextTemplates.CutBoard or IslandTextTemplates.KindPanels or IslandTextTemplates.Trend
+            or IslandTextTemplates.SurveyList or IslandTextTemplates.LanguageBoard => IslandTextTemplates.Render(name, props),
         _ => null,
     };
 

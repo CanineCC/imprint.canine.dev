@@ -185,6 +185,13 @@ public sealed record WidgetDescriptor
     /// </remarks>
     public string? PropTemplate { get; init; }
 
+    /// <summary>
+    /// Names a server-side template that writes what this widget says into the page from its own props, until its script takes over.
+    /// </summary>
+    /// <remarks>★ Unlike <see cref="PropTemplate"/> the widget keeps its bundle: the script draws the figure as it always did, and a reader who
+    /// runs no script finds the same numbers in tables instead of the widget's name.</remarks>
+    public string? PropFallback { get; init; }
+
     /// <summary>Hydrate immediately instead of on approach (for above-the-fold widgets).</summary>
     public bool Eager { get; init; }
 

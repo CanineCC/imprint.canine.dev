@@ -189,11 +189,19 @@ public static class FigureTemplates
             return null;
         }
 
+        double days = Math.Max(1, points[^1].Day.DayNumber - points[0].Day.DayNumber);
+        return Line(
+            [.. points.Select(p => (100 * (p.Day.DayNumber - points[0].Day.DayNumber) / days, p.Score, Day(p.Day)))], Day(points[0].Day), Day(points[^1].Day),
+            $"The score from {One(points[0].Score)} on {Day(points[0].Day)} to {One(points[^1].Score)} on {Day(points[^1].Day)}, over {points.Count} measurements");
+    }
+
+    /// <summary>A score as a line through its points, each so far along (0 to 100) and with its own day when it has one.</summary>
+    internal static string Line(IReadOnlyList<(double Along, double Score, string Day)> points, string first, string last, string says)
+    {
         // Never less than twenty points from bottom to top: a move of one point must not look like a climb.
         var middle = (points.Min(p => p.Score) + points.Max(p => p.Score)) / 2;
         var half = Math.Max(10, (points.Max(p => p.Score) - points.Min(p => p.Score)) / 2 + 2);
-        double days = Math.Max(1, points[^1].Day.DayNumber - points[0].Day.DayNumber);
-        var at = points.Select(p => (X: 4 + 92 * (p.Day.DayNumber - points[0].Day.DayNumber) / days, Y: 24 + 100 * (middle + half - p.Score) / (2 * half))).ToList();
+        var at = points.Select(p => (X: 4 + 92 * p.Along / 100, Y: 24 + 100 * (middle + half - p.Score) / (2 * half))).ToList();
 
         var svg = new StringBuilder();
         for (var i = 1; i < at.Count; i++)
@@ -203,7 +211,8 @@ public static class FigureTemplates
 
         for (var i = 0; i < at.Count; i++)
         {
-            svg.Append($"<circle cx=\"{N(at[i].X)}%\" cy=\"{N(at[i].Y)}\" r=\"4.5\" fill=\"var(--accent)\" stroke=\"var(--bg)\" stroke-width=\"2\"><title>{Day(points[i].Day)}: {One(points[i].Score)}</title></circle>");
+            var (_, score, day) = points[i];
+            svg.Append($"<circle cx=\"{N(at[i].X)}%\" cy=\"{N(at[i].Y)}\" r=\"4.5\" fill=\"var(--accent)\" stroke=\"var(--bg)\" stroke-width=\"2\"><title>{Esc(day.Length > 0 ? $"{day}: {One(score)}" : One(score))}</title></circle>");
         }
 
         // Each end's number stands on the side its line does not leave from.
@@ -213,9 +222,9 @@ public static class FigureTemplates
         }
 
         svg.Append("<line x1=\"0\" x2=\"100%\" y1=\"136\" y2=\"136\" stroke=\"var(--hairline)\"/>")
-            .Append($"<text x=\"4%\" y=\"154\" text-anchor=\"start\" class=\"ip-fig-num\">{Day(points[0].Day)}</text>")
-            .Append($"<text x=\"96%\" y=\"154\" text-anchor=\"end\" class=\"ip-fig-num\">{Day(points[^1].Day)}</text>");
-        return Figure($"The score from {One(points[0].Score)} on {Day(points[0].Day)} to {One(points[^1].Score)} on {Day(points[^1].Day)}, over {points.Count} measurements", 160, svg);
+            .Append($"<text x=\"4%\" y=\"154\" text-anchor=\"start\" class=\"ip-fig-num\">{Esc(first)}</text>")
+            .Append($"<text x=\"96%\" y=\"154\" text-anchor=\"end\" class=\"ip-fig-num\">{Esc(last)}</text>");
+        return Figure(says, 160, svg);
     }
 
     // ── a place among many: {counts: [n, …], mark, name, of}; the counts split 0 to 100 evenly ──────────────
@@ -279,7 +288,7 @@ public static class FigureTemplates
     /// <summary>One of the five band keys the stylesheet knows; anything else would be a class or a variable of the payload's choosing.</summary>
     private static string Key(string key) => key is "critical" or "poor" or "fair" or "healthy" or "exemplary" ? key : "fair";
 
-    private static string One(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
+    internal static string One(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 
     private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 

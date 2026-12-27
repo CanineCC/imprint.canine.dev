@@ -349,6 +349,7 @@
     "name": "CAI trend line",
     "description": "One repository's score across its own scans, as a line. The y-axis is SNAPPED to the CAI cutlines (0/25/50/70/90/100) and never autoscaled to the data, so a 0.4-point wobble cannot be drawn as a climb; the cutlines inside the range are drawn, so \"rose but stayed Fair\" is legible. Only the first and last dates are labelled. A single measurement renders as the number and its date with no chart. DATA ONLY: no API base, it never fetches, so it cannot plot one repository's history under another's name.",
     "bundle": "cai-trend.js",
+    "propFallback": "text-trend",
     "placeholder": "CAI trend line",
     "props": [
       {
@@ -424,6 +425,7 @@
     "name": "CAI survey list",
     "description": "A measured corpus a reader can work through: the band distribution as a bar that IS the band filter, a search box, a sort, and the projects as cards. One control rather than a chart and a separate filter row that can disagree with each other. DATA ONLY: no API base, it never fetches, so a language page cannot list another language's projects — and the full list ships in the attribute, so a reader who never runs the script still finds every one.",
     "bundle": "cai-survey-list.js",
+    "propFallback": "text-survey-list",
     "placeholder": "CAI survey list",
     "props": [
       {
@@ -469,6 +471,7 @@
     "name": "CAI language board",
     "description": "Every measured language as a row: the DISTRIBUTION of its projects' CAI scores in ten-point bins on one shared 0–100 axis that is never scaled to the data — these are CAI scores, and 60 means the same thing on every row — with the median, the middle half, and how deep the survey of them reached. The chart IS the list: each row links to that language's field guide. Search and sort included. The ungrouped count is stated separately and never sorted away, so the totals reconcile. DATA ONLY: no API base, it never fetches.",
     "bundle": "cai-language-board.js",
+    "propFallback": "text-language-board",
     "placeholder": "CAI language board",
     "props": [
       {
@@ -572,6 +575,7 @@
     "name": "CAI figure band",
     "description": "A row of figures — each a value with the words that complete it and an optional (i) — at either of two densities. \"head\" is a masthead: a kicker and a dateline on the left, small-caps captions over 18px mono values on the right, ruled off with the accent. \"lead\" is a findings band: 36px mono values in an auto-fitting grid, each over its label and a small mono basis line. A figure's tone inks its value with a CAI band; no tone leaves it in the body ink. DATA ONLY: no API base, it never fetches.",
     "bundle": "cai-figure-band.js",
+    "propFallback": "text-figure-band",
     "placeholder": "CAI figure band",
     "props": [
       {
@@ -627,6 +631,7 @@
     "name": "CAI share bars",
     "description": "A population split into named parts and drawn to scale, as one wide bar (\"wide\") or as a table of rows with a bar each (\"table\"). ★ A row whose population was not measured draws NO bar and says so: a 0% bar reads as \"none affected\", which is the same error as counting an unscanned project as a clean one. Geometry comes from each part's weight; the number a reader sees is the pre-formatted count beside it. DATA ONLY: no API base, it never fetches.",
     "bundle": "cai-share-bars.js",
+    "propFallback": "text-share-bars",
     "placeholder": "CAI share bars",
     "props": [
       {
@@ -700,6 +705,7 @@
     "name": "CAI corpus overview",
     "description": "The corpus sheet's overview (CAI decision 0029): one card per section with its headline figure and nothing else, linking down to the section, then the key to the precision lights. DATA ONLY: no API base, it never fetches.",
     "bundle": "cai-overview.js",
+    "propFallback": "text-overview",
     "placeholder": "The overview of the corpus is shown here.",
     "props": [
       {
@@ -739,6 +745,7 @@
     "name": "CAI cut board",
     "description": "One cut of the corpus as a compact board (CAI decision 0029): per row a precision light (circle only; its words and counts are its tip), a dot for the row's median against the median of the whole corpus, and a small bar for a share. A row with no measured share draws no bar and says why. DATA ONLY: no API base, it never fetches.",
     "bundle": "cai-cut-board.js",
+    "propFallback": "text-cut-board",
     "placeholder": "The rows of this cut are shown here.",
     "props": [
       {
@@ -784,6 +791,7 @@
     "name": "CAI kinds of software",
     "description": "What the codebases of each kind of software score (CAI decision 0029): a panel per facet with a middle-half bar and a median dot per value against every codebase in the reading that says what kind it is, rows too few to read faded, the values with no carrier named; then every industry by band. DATA ONLY: no API base, it never fetches.",
     "bundle": "cai-kind-panels.js",
+    "propFallback": "text-kind-panels",
     "placeholder": "The kinds of software are shown here.",
     "props": [
       {
