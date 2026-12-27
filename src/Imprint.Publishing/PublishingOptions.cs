@@ -39,4 +39,11 @@ public sealed record PublishingOptions
     /// republishes, so a theme-editing session doesn't re-render per keystroke.
     /// </summary>
     public int DebounceMilliseconds { get; init; } = 2000;
+
+    /// <summary>
+    /// How many addresses one sitemap file holds. A site with more gets an index at <c>/sitemap.xml</c> and
+    /// numbered files beside it. The protocol allows 50,000, but Google left codeassuranceindex.info's single
+    /// file of 33,190 unread from 15 September to 27 December 2026, while it read our small ones within the hour.
+    /// </summary>
+    public int SitemapAddressesPerFile { get; init; } = 5000;
 }

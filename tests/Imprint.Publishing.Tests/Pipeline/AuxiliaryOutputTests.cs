@@ -53,6 +53,18 @@ public sealed class AuxiliaryOutputTests
     }
 
     [Fact]
+    public async Task In_one_language_the_sitemap_names_no_other_version()
+    {
+        await using var host = new PublishingTestHost();
+        var siteId = await host.CreateSite("Acme Studio", "en");
+        await host.Publish(await host.CreatePage(siteId, "home", "Home"));
+        await host.Publisher.Synchronize();
+
+        Assert.Contains("<loc>/home/</loc>", host.ReadText("sitemap.xml"));
+        Assert.DoesNotContain("hreflang", host.ReadText("sitemap.xml"));
+    }
+
+    [Fact]
     public async Task Robots_allows_everything_and_points_at_the_sitemap()
     {
         await using var host = new PublishingTestHost();

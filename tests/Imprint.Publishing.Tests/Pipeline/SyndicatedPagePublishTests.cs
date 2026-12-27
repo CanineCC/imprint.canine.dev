@@ -175,6 +175,37 @@ public sealed class SyndicatedPagePublishTests
     }
 
     [Fact]
+    public async Task A_site_with_more_addresses_than_one_file_holds_gets_an_index_and_the_written_pages_first()
+    {
+        await using var host = new PublishingTestHost("https://example.test", sitemapAddressesPerFile: 4);
+        var scenario = await TemplatedSiteScenario.Build(host);   // 2 pages in 2 languages: exactly one file
+        var store = host.Services.GetRequiredService<SyndicatedPageStore>();
+        await host.Publisher.Synchronize();
+        Assert.Contains("<urlset", host.ReadText("sitemap.xml"));
+        Assert.False(host.FileExists("sitemap-1.xml"));
+
+        store.Upsert(Survey(scenario.SiteId, "a-registry/marten", "JasperFx/marten"));
+        await host.Publisher.Synchronize();
+
+        var index = host.ReadText("sitemap.xml");
+        Assert.Contains("<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">", index);
+        Assert.Contains("<loc>https://example.test/sitemap-1.xml</loc>", index);
+        Assert.Contains("<loc>https://example.test/sitemap-2.xml</loc>", index);
+        Assert.DoesNotContain("sitemap-3.xml", index);
+        Assert.Contains("<loc>https://example.test/about/</loc>", host.ReadText("sitemap-1.xml"));
+        Assert.DoesNotContain("a-registry", host.ReadText("sitemap-1.xml"));
+        Assert.Contains("<loc>https://example.test/da/a-registry/marten/</loc>", host.ReadText("sitemap-2.xml"));
+        Assert.Contains("Sitemap: https://example.test/sitemap.xml", host.ReadText("robots.txt"));
+
+        // Back to one file, and none of the numbered ones is left behind to be found.
+        store.Remove(scenario.SiteId, "a-registry/marten");
+        await host.Publisher.Synchronize();
+        Assert.Contains("<urlset", host.ReadText("sitemap.xml"));
+        Assert.False(host.FileExists("sitemap-1.xml"));
+        Assert.False(host.FileExists("sitemap-1.xml.gz"));
+    }
+
+    [Fact]
     public async Task Withdrawing_one_removes_its_files()
     {
         // The producer stops publishing a survey — the site must stop serving it, not keep an orphan

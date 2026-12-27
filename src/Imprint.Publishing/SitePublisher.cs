@@ -469,7 +469,12 @@ public sealed class SitePublisher(
 
             // ---- fixed outputs.
             await WriteIfChanged(_cssFile, cssBytes, ct);
-            await WriteIfChanged("sitemap.xml", Encoding.UTF8.GetBytes(BuildSitemap(plans)), ct);
+            foreach (var (file, xml) in BuildSitemaps(plans))
+            {
+                _sitemapFiles.Add(file);
+                await WriteIfChanged(file, Encoding.UTF8.GetBytes(xml), ct);
+            }
+
             await WriteIfChanged("robots.txt", Encoding.UTF8.GetBytes(BuildRobots()), ct);
             if (indexNowKey is not null)
             {
@@ -1703,34 +1708,50 @@ public sealed class SitePublisher(
             }
         }
 
-        private string BuildSitemap(List<PagePlan> plans)
+        /// <summary>
+        /// <c>sitemap.xml</c>, and past <see cref="PublishingOptions.SitemapAddressesPerFile"/> addresses an index
+        /// there with the addresses in <c>sitemap-1.xml</c> and on. The written pages come before the syndicated
+        /// ones, so a crawler that reads one file has read what the site is about. The address a crawler knows
+        /// stays <c>/sitemap.xml</c>.
+        /// </summary>
+        private List<(string File, string Xml)> BuildSitemaps(List<PagePlan> plans)
         {
-            var xml = new StringBuilder(1024);
-            xml.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-            xml.Append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n");
-            foreach (var plan in plans)
+            var entries = plans
+                .Where(plan => plan.SlugPath is not null && !_failed.Contains(plan.Page.Id))
+                .OrderBy(plan => _syndicatedHashes.ContainsKey(plan.Page.Id))
+                .SelectMany(plan => _locales.Select(locale => SitemapEntry(plan.SlugPath!, locale)));
+            var files = entries.Chunk(options.SitemapAddressesPerFile).Select(UrlSet).ToList();
+            if (files.Count <= 1)
             {
-                if (plan.SlugPath is null || _failed.Contains(plan.Page.Id))
-                {
-                    continue;
-                }
+                return [("sitemap.xml", files.FirstOrDefault() ?? UrlSet([]))];
+            }
 
-                var alternates = AlternatesOf(plan.SlugPath);
-                foreach (var locale in _locales)
-                {
-                    xml.Append("  <url>\n    <loc>").Append(XmlEscape(Absolute(DirectoryPath(plan.SlugPath, locale)))).Append("</loc>\n");
-                    foreach (var alternate in alternates)
-                    {
-                        xml.Append("    <xhtml:link rel=\"alternate\" hreflang=\"").Append(XmlEscape(alternate.Hreflang))
-                            .Append("\" href=\"").Append(XmlEscape(alternate.Href)).Append("\" />\n");
-                    }
+            var numbered = files.Select((xml, i) => (File: $"sitemap-{i + 1}.xml", Xml: xml)).ToList();
+            var index = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+                + string.Concat(numbered.Select(n => $"  <sitemap><loc>{XmlEscape(Absolute("/" + n.File))}</loc></sitemap>\n"))
+                + "</sitemapindex>\n";
+            return [("sitemap.xml", index), .. numbered];
+        }
 
-                    xml.Append("  </url>\n");
+        private static string UrlSet(string[] entries) =>
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            + "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n"
+            + string.Concat(entries) + "</urlset>\n";
+
+        private string SitemapEntry(string slugPath, Locale locale)
+        {
+            var xml = new StringBuilder("  <url>\n    <loc>").Append(XmlEscape(Absolute(DirectoryPath(slugPath, locale)))).Append("</loc>\n");
+            // In one language there is no other version to point at, and the lines were most of a large file.
+            if (_locales.Count > 1)
+            {
+                foreach (var alternate in AlternatesOf(slugPath))
+                {
+                    xml.Append("    <xhtml:link rel=\"alternate\" hreflang=\"").Append(XmlEscape(alternate.Hreflang))
+                        .Append("\" href=\"").Append(XmlEscape(alternate.Href)).Append("\" />\n");
                 }
             }
 
-            xml.Append("</urlset>\n");
-            return xml.ToString();
+            return xml.Append("  </url>\n").ToString();
         }
 
         /// <summary>
@@ -1748,6 +1769,7 @@ public sealed class SitePublisher(
         /// </para>
         /// </remarks>
         private readonly Dictionary<PageId, string> _syndicatedHashes = [];
+        private readonly List<string> _sitemapFiles = [];
 
         // The three shapes of a blog's public paths now live in BlogPaths, because the EDITOR
         // needs the same answer to offer a working preview link — and got it wrong the moment a
@@ -2759,7 +2781,11 @@ public sealed class SitePublisher(
 
             Keep(_cssFile);
             Keep("404.html");
-            Keep("sitemap.xml");
+            foreach (var file in _sitemapFiles)
+            {
+                Keep(file);
+            }
+
             Keep("robots.txt");
             Keep("llms.txt");
             if (indexNowKey is not null)
