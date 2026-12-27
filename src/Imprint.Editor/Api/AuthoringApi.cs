@@ -717,10 +717,13 @@ public static class AuthoringApi
             var metaTitle = LocalizedText.Of(locale, Text(body, "metaTitle") ?? "");
             var metaDescription = LocalizedText.Of(locale, Text(body, "metaDescription") ?? "");
 
+            // Only an explicit false takes a page off the lists: a producer that never heard of the field pushes what it always did.
+            var listed = !(body.TryGetProperty("listed", out var said) && said.ValueKind == JsonValueKind.False);
+
             var changed = store.Upsert(new SyndicatedPage(
                 sid, cleanPath, title, metaTitle, metaDescription, node,
-                SyndicatedPageStore.HashOf(title, metaTitle, metaDescription, node),
-                DateTimeOffset.UtcNow));
+                SyndicatedPageStore.HashOf(title, metaTitle, metaDescription, node, listed),
+                DateTimeOffset.UtcNow, listed));
 
             // "changed" is the useful half of the answer: the producer re-pushes everything it owns on every run,
             // and knowing which pushes were no-ops is how it can report real work instead of traffic.
@@ -750,7 +753,7 @@ public static class AuthoringApi
             {
                 siteId = sid.Compact,
                 pages = store.AllForSite(sid)
-                    .Select(p => new { path = p.Path, contentHash = p.ContentHash, updatedAt = p.UpdatedAt })
+                    .Select(p => new { path = p.Path, contentHash = p.ContentHash, updatedAt = p.UpdatedAt, listed = p.Listed })
                     .ToList(),
             });
         });

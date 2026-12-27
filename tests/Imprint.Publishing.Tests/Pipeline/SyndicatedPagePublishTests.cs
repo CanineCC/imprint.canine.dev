@@ -206,6 +206,33 @@ public sealed class SyndicatedPagePublishTests
     }
 
     [Fact]
+    public async Task An_unlisted_page_is_served_but_asks_not_to_be_listed_and_no_list_names_it()
+    {
+        // A producer of tens of thousands of pages has a few that searchers look for. The others stay where they are, linked and
+        // readable, and say themselves that they are not for a search engine's list.
+        await using var host = new PublishingTestHost();
+        var scenario = await TemplatedSiteScenario.Build(host);
+        var store = host.Services.GetRequiredService<SyndicatedPageStore>();
+        const string Path = "registry/github/jasperfx/marten";
+        store.Upsert(Survey(scenario.SiteId, Path, "JasperFx/marten") with { Listed = false, ContentHash = "unlisted" });
+
+        await host.Publisher.Synchronize();
+
+        Assert.Contains("<meta name=\"robots\" content=\"noindex, follow\"", host.ReadText($"{Path}/index.html"));
+        Assert.DoesNotContain("noindex", host.ReadText("about/index.html"));
+        Assert.DoesNotContain("marten", host.ReadText("sitemap.xml"));
+        Assert.DoesNotContain("marten", host.ReadText("llms.txt"));
+        Assert.DoesNotContain("marten", host.ReadText("llms-full.txt"));
+
+        // Listed again: the file, and every list, says so.
+        store.Upsert(Survey(scenario.SiteId, Path, "JasperFx/marten"));
+        await host.Publisher.Synchronize();
+        Assert.DoesNotContain("noindex", host.ReadText($"{Path}/index.html"));
+        Assert.Contains($"/{Path}/", host.ReadText("sitemap.xml"));
+        Assert.Contains($"/{Path}/", host.ReadText("llms.txt"));
+    }
+
+    [Fact]
     public async Task Withdrawing_one_removes_its_files()
     {
         // The producer stops publishing a survey — the site must stop serving it, not keep an orphan

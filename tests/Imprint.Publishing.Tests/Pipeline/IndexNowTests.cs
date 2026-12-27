@@ -4,6 +4,7 @@ using System.Text.Json;
 using Imprint.Authoring.Domain;
 using Imprint.Authoring.Domain.Pages;
 using Imprint.Authoring.Projections;
+using Imprint.Authoring.Syndication;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
@@ -144,6 +145,25 @@ public sealed class IndexNowTests
         await scene.Host.Deploy.PublishToEnvironment(scene.Site, "Production");
         scene.Internet.SaysNothingMore();
         Assert.True(File.Exists(Path.Combine(scene.Folder("live"), scene.KeyFile)));
+    }
+
+    [Fact]
+    public async Task A_page_that_asks_not_to_be_listed_is_not_announced()
+    {
+        await using var scene = await Start();
+        var store = scene.Host.Services.GetRequiredService<SyndicatedPageStore>();
+        foreach (var (path, listed) in new[] { ("surveys/known", true), ("surveys/unknown", false) })
+        {
+            var title = LocalizedText.Of(PublishingTestHost.En, path);
+            store.Upsert(new SyndicatedPage(scene.Site, path, title, title, title,
+                new HeadingNode { Id = NodeId.New(), Level = 1, Text = title }, path, DateTimeOffset.UnixEpoch, listed));
+        }
+
+        await scene.Host.Deploy.PublishToEnvironment(scene.Site, "Production");
+
+        Assert.True(scene.Internet.Messages.TryTake(out var message, TimeSpan.FromSeconds(10)));
+        Assert.Equal([$"{Live}/", $"{Live}/about/", $"{Live}/surveys/known/"],
+            message.GetProperty("urlList").EnumerateArray().Select(url => url.GetString()));
     }
 
     [Fact]

@@ -156,6 +156,37 @@ public sealed class AuthoringSyndicationApiTests(AuthoringSyndicationApiHost hos
     }
 
     [Fact]
+    public async Task Taking_a_page_off_the_lists_is_a_change_and_the_listing_says_which_pages_are_on_them()
+    {
+        var siteId = await ASite();
+        var at = $"/api/authoring/sites/{siteId}/syndicated/registry/github/jasperfx/marten";
+        var push = JsonSerializer.SerializeToNode(APush("JasperFx/marten"))!.AsObject();
+        await Send(HttpMethod.Put, at, push);
+        var hash = await StoredHash(siteId, "registry/github/jasperfx/marten");
+
+        async Task<(bool Changed, bool Listed)> Push(bool? listed)
+        {
+            push.Remove("listed");
+            if (listed is { } said)
+            {
+                push["listed"] = said;
+            }
+
+            var changed = (await Send(HttpMethod.Put, at, push)).GetProperty("changed").GetBoolean();
+            var pages = await Send(HttpMethod.Get, $"/api/authoring/sites/{siteId}/syndicated");
+            return (changed, pages.GetProperty("pages")[0].GetProperty("listed").GetBoolean());
+        }
+
+        Assert.Equal((true, false), await Push(false));
+        Assert.Equal((false, false), await Push(false));
+
+        // A producer that does not know the field, and one that says true, push the page every page has always been.
+        Assert.Equal((true, true), await Push(null));
+        Assert.Equal((false, true), await Push(true));
+        Assert.Equal(hash, await StoredHash(siteId, "registry/github/jasperfx/marten"));
+    }
+
+    [Fact]
     public async Task A_syndicated_push_that_really_differs_reports_a_change()
     {
         // The other half of the contract: silence about a real change would be far worse than noise about

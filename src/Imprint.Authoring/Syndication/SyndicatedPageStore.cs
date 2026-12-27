@@ -9,6 +9,8 @@ namespace Imprint.Authoring.Syndication;
 /// <summary>One page authored elsewhere and served as part of this site.</summary>
 /// <param name="Path">Where it is served, relative to the site root — may be nested.</param>
 /// <param name="Node">The page's content as this system's own node tree, so it renders like any other page.</param>
+/// <param name="Listed">False for a page that is served and linked like any other but asks search engines not to list it, and that
+/// no list of this site's pages names: the sitemap, llms.txt and the announcements of what changed.</param>
 public sealed record SyndicatedPage(
     SiteId SiteId,
     string Path,
@@ -17,7 +19,8 @@ public sealed record SyndicatedPage(
     LocalizedText MetaDescription,
     Node Node,
     string ContentHash,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    bool Listed = true);
 
 /// <summary>
 /// Pages this site serves but does not author: they are produced by another system, pushed here, and
@@ -72,10 +75,19 @@ public sealed class SyndicatedPageStore
                 NodeJson        TEXT NOT NULL,
                 ContentHash     TEXT NOT NULL,
                 UpdatedAt       TEXT NOT NULL,
+                Listed          INTEGER NOT NULL DEFAULT 1,
                 PRIMARY KEY (SiteId, Path)
             );
             """;
         command.ExecuteNonQuery();
+
+        // A table made before the column: every page in it was listed.
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('SyndicatedPages') WHERE name = 'Listed';";
+        if (command.ExecuteScalar() is 0L)
+        {
+            command.CommandText = "ALTER TABLE SyndicatedPages ADD COLUMN Listed INTEGER NOT NULL DEFAULT 1;";
+            command.ExecuteNonQuery();
+        }
     }
 
     private SqliteConnection Open()
@@ -106,12 +118,12 @@ public sealed class SyndicatedPageStore
 
         using var write = connection.CreateCommand();
         write.CommandText = """
-            INSERT INTO SyndicatedPages (SiteId, Path, TitleJson, MetaTitleJson, MetaDescJson, NodeJson, ContentHash, UpdatedAt)
-            VALUES ($site, $path, $title, $metaTitle, $metaDesc, $node, $hash, $updated)
+            INSERT INTO SyndicatedPages (SiteId, Path, TitleJson, MetaTitleJson, MetaDescJson, NodeJson, ContentHash, UpdatedAt, Listed)
+            VALUES ($site, $path, $title, $metaTitle, $metaDesc, $node, $hash, $updated, $listed)
             ON CONFLICT (SiteId, Path) DO UPDATE SET
                 TitleJson = excluded.TitleJson, MetaTitleJson = excluded.MetaTitleJson,
                 MetaDescJson = excluded.MetaDescJson, NodeJson = excluded.NodeJson,
-                ContentHash = excluded.ContentHash, UpdatedAt = excluded.UpdatedAt;
+                ContentHash = excluded.ContentHash, UpdatedAt = excluded.UpdatedAt, Listed = excluded.Listed;
             """;
         write.Parameters.AddWithValue("$site", page.SiteId.Compact);
         write.Parameters.AddWithValue("$path", page.Path);
@@ -121,6 +133,7 @@ public sealed class SyndicatedPageStore
         write.Parameters.AddWithValue("$node", SyndicatedJson.Node(page.Node));
         write.Parameters.AddWithValue("$hash", page.ContentHash);
         write.Parameters.AddWithValue("$updated", page.UpdatedAt.ToString("O"));
+        write.Parameters.AddWithValue("$listed", page.Listed);
         write.ExecuteNonQuery();
         Changed?.Invoke();
         return true;
@@ -149,7 +162,7 @@ public sealed class SyndicatedPageStore
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT Path, TitleJson, MetaTitleJson, MetaDescJson, NodeJson, ContentHash, UpdatedAt
+            SELECT Path, TitleJson, MetaTitleJson, MetaDescJson, NodeJson, ContentHash, UpdatedAt, Listed
             FROM SyndicatedPages WHERE SiteId = $site ORDER BY Path;
             """;
         command.Parameters.AddWithValue("$site", siteId.Compact);
@@ -166,7 +179,8 @@ public sealed class SyndicatedPageStore
                 SyndicatedJson.ReadLocalized(reader.GetString(3)),
                 SyndicatedJson.ReadNode(reader.GetString(4)),
                 reader.GetString(5),
-                DateTimeOffset.Parse(reader.GetString(6), System.Globalization.CultureInfo.InvariantCulture)));
+                DateTimeOffset.Parse(reader.GetString(6), System.Globalization.CultureInfo.InvariantCulture),
+                reader.GetBoolean(7)));
         }
 
         return pages;
@@ -179,15 +193,17 @@ public sealed class SyndicatedPageStore
     /// this side mints the ids: hashing them made every re-push of identical content hash differently, so
     /// <see cref="Upsert"/> could never return false and the publisher re-rendered every syndicated page on
     /// every sweep. What a reader sees is what is hashed.
+    /// <para>A listed page hashes as every page did before there was a choice, so the choice re-renders no page but the unlisted.</para>
     /// </remarks>
-    public static string HashOf(LocalizedText title, LocalizedText metaTitle, LocalizedText metaDescription, Node node)
+    public static string HashOf(
+        LocalizedText title, LocalizedText metaTitle, LocalizedText metaDescription, Node node, bool listed = true)
     {
         var payload = string.Join(
             '',
             SyndicatedJson.Localized(title),
             SyndicatedJson.Localized(metaTitle),
             SyndicatedJson.Localized(metaDescription),
-            SyndicatedJson.NodeForHash(node));
+            SyndicatedJson.NodeForHash(node)) + (listed ? "" : "unlisted");
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)))[..16].ToLowerInvariant();
     }
 }

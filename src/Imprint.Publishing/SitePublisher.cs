@@ -531,7 +531,7 @@ public sealed class SitePublisher(
                 DateTimeOffset.UtcNow, Stopwatch.GetElapsedTime(startedTimestamp))
             {
                 StaleBakes = _staleBakes,
-                ChangedPaths = manifest.PathsChangedSince(oldManifest),
+                ChangedPaths = manifest.PathsChangedSince(oldManifest, _unlisted.Select(id => id.Compact).ToHashSet(StringComparer.Ordinal)),
             };
         }
 
@@ -825,6 +825,7 @@ public sealed class SitePublisher(
                 Alternates = AlternatesOf(slugPath),
                 Social = SocialCardFor(page, slugPath, locale),
                 JsonLd = JsonLdFor(page, slugPath, locale),
+                RobotsDirective = _unlisted.Contains(page.Id) ? "noindex, follow" : null,
                 StylesheetHref = $"/{_cssFile}",
                 SiteName = _siteName,
                 HomeHref = HomeHref(locale),
@@ -1722,7 +1723,7 @@ public sealed class SitePublisher(
         private List<(string File, string Xml)> BuildSitemaps(List<PagePlan> plans)
         {
             var entries = plans
-                .Where(plan => plan.SlugPath is not null && !_failed.Contains(plan.Page.Id))
+                .Where(plan => plan.SlugPath is not null && !_failed.Contains(plan.Page.Id) && !_unlisted.Contains(plan.Page.Id))
                 .OrderBy(plan => _syndicatedHashes.ContainsKey(plan.Page.Id))
                 .SelectMany(plan => _locales.Select(locale => SitemapEntry(plan.SlugPath!, locale)));
             var files = entries.Chunk(options.SitemapAddressesPerFile).Select(UrlSet).ToList();
@@ -1774,6 +1775,9 @@ public sealed class SitePublisher(
         /// </para>
         /// </remarks>
         private readonly Dictionary<PageId, string> _syndicatedHashes = [];
+
+        /// <summary>The syndicated pages that ask not to be listed (<see cref="SyndicatedPage.Listed"/>).</summary>
+        private readonly HashSet<PageId> _unlisted = [];
         private readonly List<string> _sitemapFiles = [];
 
         // The three shapes of a blog's public paths now live in BlogPaths, because the EDITOR
@@ -2424,7 +2428,13 @@ public sealed class SitePublisher(
         /// <summary>Records a syndicated page's content hash so staleness can see it change.</summary>
         private SyndicatedPage Remember(SiteId siteId, SyndicatedPage page)
         {
-            _syndicatedHashes[SyndicatedPageId(siteId, page.Path)] = page.ContentHash;
+            var id = SyndicatedPageId(siteId, page.Path);
+            _syndicatedHashes[id] = page.ContentHash;
+            if (!page.Listed)
+            {
+                _unlisted.Add(id);
+            }
+
             return page;
         }
 
@@ -2615,14 +2625,15 @@ public sealed class SitePublisher(
         /// and one is the standard while the other is a long tail. So the site declares the
         /// paths (<see cref="Site.SetLlmsExcludedPaths"/>) rather than the publisher guessing.
         /// <para>
-        /// This filter is for the LLM files only. sitemap.xml still lists everything: those
-        /// pages exist to be indexed, which is exactly what a sitemap is for.
+        /// This filter is for the LLM files only. sitemap.xml still lists those pages: they
+        /// exist to be indexed, which is exactly what a sitemap is for. A page that asks not
+        /// to be listed at all (SyndicatedPage.Listed) is in neither.
         /// </para>
         /// </remarks>
         private (List<PagePlan> Listed, int Excluded) LlmsPages(List<PagePlan> plans)
         {
             var published = plans
-                .Where(plan => plan.SlugPath is not null && !_failed.Contains(plan.Page.Id))
+                .Where(plan => plan.SlugPath is not null && !_failed.Contains(plan.Page.Id) && !_unlisted.Contains(plan.Page.Id))
                 .ToList();
 
             if (_llmsExcludedPaths.Count == 0)

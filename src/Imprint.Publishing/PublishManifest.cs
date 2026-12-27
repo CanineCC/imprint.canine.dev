@@ -83,14 +83,20 @@ public sealed record PublishManifest
     /// <summary>
     /// The public paths whose page was added, changed or removed since <paramref name="before"/>, in order. Only what
     /// the page itself says counts: a new stylesheet, renderer or menu re-renders every page without making any of them
-    /// news, and a figure fetched from another service (a <c>bake:</c> token) moves on its own all day.
+    /// news, and a figure fetched from another service (a <c>bake:</c> token) moves on its own all day. A page in
+    /// <paramref name="unlisted"/> asks not to be listed, so it is never news either.
     /// </summary>
-    public IReadOnlyList<string> PathsChangedSince(PublishManifest before)
+    public IReadOnlyList<string> PathsChangedSince(PublishManifest before, IReadOnlySet<string>? unlisted = null)
     {
         ArgumentNullException.ThrowIfNull(before);
         var changed = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var (id, page) in Pages)
         {
+            if (unlisted?.Contains(id) == true)
+            {
+                continue;
+            }
+
             var old = before.Pages.GetValueOrDefault(id);
             if (old is null
                 || old.PublishedVersion != page.PublishedVersion

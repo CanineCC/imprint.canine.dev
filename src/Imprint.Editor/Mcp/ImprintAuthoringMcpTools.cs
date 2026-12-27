@@ -1735,7 +1735,8 @@ public sealed class ImprintAuthoringMcpTools
         [Description("Optional SEO meta title.")] string? metaTitle,
         [Description("Optional SEO meta description.")] string? metaDescription,
         [Description("Optional locale (default: the site's default).")] string? locale,
-        SiteOverview sites, SyndicatedPageStore store)
+        SiteOverview sites, SyndicatedPageStore store,
+        [Description("False for a page that stays served and linked but asks search engines not to list it, and is left out of the sitemap and llms.txt. Default true.")] bool listed = true)
     {
         if (!TrySiteId(siteId, out var sid)) return Fail("invalid siteId");
         var site = sites.Get(sid);
@@ -1771,8 +1772,8 @@ public sealed class ImprintAuthoringMcpTools
         var md = LocalizedText.Of(loc, metaDescription ?? "");
         var changed = store.Upsert(new SyndicatedPage(
             sid, cleanPath, t, mt, md, node,
-            SyndicatedPageStore.HashOf(t, mt, md, node),
-            DateTimeOffset.UtcNow));
+            SyndicatedPageStore.HashOf(t, mt, md, node, listed),
+            DateTimeOffset.UtcNow, listed));
 
         return new { ok = true, siteId = sid.Compact, path = cleanPath, changed };
     }
