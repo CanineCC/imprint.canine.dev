@@ -237,7 +237,7 @@ public static class LinkCardsTemplate
     ];
 
     /// <summary>An absolute http(s) URL, a site-relative path, or null. Nothing else is emitted.</summary>
-    private static string? Href(string value)
+    internal static string? Href(string value)
     {
         if (value.Length == 0)
         {

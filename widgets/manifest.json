@@ -2325,5 +2325,141 @@
     "props": [
       { "name": "api", "label": "Setup API folder", "type": "text", "default": "/api/v1/setup/" }
     ]
+  },
+  {
+    "tag": "cai-figure-scale",
+    "name": "CAI scale with a score on it",
+    "description": "The five bands with their lines and a pin where the score stands. Drawn into the page by the publisher from its own data; no script and no fetch.",
+    "bundle": "",
+    "placeholder": "",
+    "props": [
+      {
+        "name": "data",
+        "label": "Data (JSON): {score, word, bands: [{label, key, floor}]}, worst band first",
+        "type": "text",
+        "default": "",
+        "private": true
+      }
+    ],
+    "propTemplate": "figure-scale"
+  },
+  {
+    "tag": "cai-figure-facts",
+    "name": "CAI facts",
+    "description": "A row of short facts, each a label over a value. Drawn into the page by the publisher from its own data; no script and no fetch.",
+    "bundle": "",
+    "placeholder": "",
+    "props": [
+      {
+        "name": "data",
+        "label": "Data (JSON): [{label, value}]",
+        "type": "text",
+        "default": "",
+        "private": true
+      }
+    ],
+    "propTemplate": "figure-facts"
+  },
+  {
+    "tag": "cai-figure-bars",
+    "name": "CAI bars",
+    "description": "One measure over a few rows, each bar drawn against the longest. Drawn into the page by the publisher from its own data; no script and no fetch.",
+    "bundle": "",
+    "placeholder": "",
+    "props": [
+      {
+        "name": "data",
+        "label": "Data (JSON): [{label, value}]",
+        "type": "text",
+        "default": "",
+        "private": true
+      }
+    ],
+    "propTemplate": "figure-bars"
+  },
+  {
+    "tag": "cai-figure-checks",
+    "name": "CAI checks",
+    "description": "Checks with their score out of ten, the area each belongs to and what it asks. Drawn into the page by the publisher from its own data; no script and no fetch.",
+    "bundle": "",
+    "placeholder": "",
+    "props": [
+      {
+        "name": "data",
+        "label": "Data (JSON): [{name, where, note, score}]",
+        "type": "text",
+        "default": "",
+        "private": true
+      }
+    ],
+    "propTemplate": "figure-checks"
+  },
+  {
+    "tag": "cai-figure-areas",
+    "name": "CAI areas",
+    "description": "Each area with its score, its band, a mark at the middle of its peers and, folded, the checks in it. Drawn into the page by the publisher from its own data; no script and no fetch.",
+    "bundle": "",
+    "placeholder": "",
+    "props": [
+      {
+        "name": "data",
+        "label": "Data (JSON): [{label, score, word, key, middle, note, checks: [{name, note, score}]}]",
+        "type": "text",
+        "default": "",
+        "private": true
+      }
+    ],
+    "propTemplate": "figure-areas"
+  },
+  {
+    "tag": "cai-figure-history",
+    "name": "CAI score over time",
+    "description": "One score over its own measurements, spaced by date, with the first and last named. At least two measurements. Drawn into the page by the publisher from its own data; no script and no fetch.",
+    "bundle": "",
+    "placeholder": "",
+    "props": [
+      {
+        "name": "data",
+        "label": "Data (JSON): [{date: yyyy-MM-dd, score}]",
+        "type": "text",
+        "default": "",
+        "private": true
+      }
+    ],
+    "propTemplate": "figure-history"
+  },
+  {
+    "tag": "cai-figure-place",
+    "name": "CAI place among many",
+    "description": "How many score in each range from 0 to 100, with one named. Drawn into the page by the publisher from its own data; no script and no fetch.",
+    "bundle": "",
+    "placeholder": "",
+    "props": [
+      {
+        "name": "data",
+        "label": "Data (JSON): {counts: [n, ...], mark, name, of}",
+        "type": "text",
+        "default": "",
+        "private": true
+      }
+    ],
+    "propTemplate": "figure-place"
+  },
+  {
+    "tag": "cai-figure-scores",
+    "name": "CAI scores by name",
+    "description": "A list of named scores, each name a link. Drawn into the page by the publisher from its own data; no script and no fetch.",
+    "bundle": "",
+    "placeholder": "",
+    "props": [
+      {
+        "name": "data",
+        "label": "Data (JSON): [{label, href, score}]",
+        "type": "text",
+        "default": "",
+        "private": true
+      }
+    ],
+    "propTemplate": "figure-scores"
   }
 ]

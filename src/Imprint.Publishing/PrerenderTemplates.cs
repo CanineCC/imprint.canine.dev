@@ -75,6 +75,9 @@ public static class PrerenderTemplates
         FlowTemplate.Name => FlowTemplate.Render(props),
         ResourceCenterTemplates.Hub or ResourceCenterTemplates.ArticleHead
             or ResourceCenterTemplates.Context or ResourceCenterTemplates.Toc => ResourceCenterTemplates.Render(name, props),
+        FigureTemplates.Scale or FigureTemplates.Facts or FigureTemplates.Bars or FigureTemplates.Checks
+            or FigureTemplates.Areas or FigureTemplates.History or FigureTemplates.Place
+            or FigureTemplates.Scores => FigureTemplates.Render(name, props),
         _ => null,
     };
 
