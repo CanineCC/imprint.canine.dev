@@ -233,6 +233,8 @@ public sealed class IndexNowTests
         var report = await scene.Host.Deploy.PublishToEnvironment(scene.Site, "Production");
 
         Assert.Empty(report.Errors);
+        // The three tries come first, however slow the machine is: a fixed wait for them failed on a busy one.
+        SpinWait.SpinUntil(() => Volatile.Read(ref scene.Internet.KeyLookups) >= 3, TimeSpan.FromSeconds(10));
         scene.Internet.SaysNothingMore();
         Assert.Equal(3, scene.Internet.KeyLookups); // tried as often as allowed, then given up
     }
