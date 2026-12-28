@@ -1074,11 +1074,6 @@ public sealed class SitePublisher(
                 return _siteName;
             }
 
-            if (_siteKind == SiteKind.ResourceCenter && title.StartsWith("Ask your AI about your codebase", StringComparison.Ordinal))
-            {
-                return _siteName;
-            }
-
             return $"{title} · {_siteName}";
         }
 
