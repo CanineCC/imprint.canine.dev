@@ -298,8 +298,24 @@ public sealed class PostEditorTests(EditorFixture fixture)
         await Expect(page.Locator(".ed-toast").Last).ToContainTextAsync("not complete");
         await Expect(page.Locator("[data-testid='post-status']")).ToHaveTextAsync("In review");
 
+        // Incident 2026-12-28: signed while on hold, the editor answered "it goes live", and it did not. The
+        // signature stands, and what is said is that the hold still stops it.
+        await page.ClickAsync("[data-testid='post-hold']");
+        await page.FillAsync("[data-testid='post-hold-reason']", "Waits for figures.");
+        await page.ClickAsync("[data-testid='post-hold-set']");
+        await Expect(page.Locator("[data-testid='post-hold-line']")).ToContainTextAsync("Waits for figures.");
         await page.FillAsync("[data-testid='post-publish-at']", "2027-04-15T08:30");
         await page.ClickAsync("[data-testid='post-approve']");
+        await Expect(page.Locator("[data-testid='post-review-line']")).ToContainTextAsync(
+            "Approved. This post is on hold: it will not go live on 15 Apr 2027, 08:30");
+        await Expect(page.Locator(".ed-toast-error").Last).ToContainTextAsync("will not go live on 15 Apr 2027, 08:30");
+        await Expect(page.Locator(".ed-toast").Filter(new() { HasText = "it goes live" })).ToHaveCountAsync(0);
+        if (Environment.GetEnvironmentVariable("IMPRINT_E2E_SHOTS") is { Length: > 0 } heldShots)
+        {
+            await page.ScreenshotAsync(new() { Path = Path.Combine(heldShots, "post-hold-approved.png") });
+        }
+
+        await page.ClickAsync("[data-testid='post-hold-lift']");
 
         // Approved with a FUTURE date: scheduled, and nothing published it in the meantime.
         await Expect(page.Locator("[data-testid='post-status']")).ToHaveTextAsync("Scheduled");
@@ -362,8 +378,21 @@ public sealed class PostEditorTests(EditorFixture fixture)
         await page.WaitForInteractive();
         await Expect(page.Locator("[data-testid='post-hold-line']")).ToContainTextAsync("Figures wait for a measurement.");
 
+        // Incident 2026-12-28: a held post was given a time and the page said "Publishes by itself". Now the date
+        // is saved, a warning stays up until dismissed, and the status line does not promise anything.
+        await page.FillAsync("[data-testid='post-publish-at']", "2127-03-01T09:00");
+        await Expect(page.Locator(".ed-toast-error").Last).ToContainTextAsync("will not go live on 1 Mar 2127, 09:00");
+        await Expect(page.Locator("[data-testid='post-status']")).ToHaveTextAsync("Scheduled");
+        await Expect(page.Locator("[data-testid='post-review-line']")).ToContainTextAsync("unless the hold is lifted first");
+        await Expect(page.Locator("[data-testid='post-review-line']")).Not.ToContainTextAsync("Publishes by itself");
+        if (Environment.GetEnvironmentVariable("IMPRINT_E2E_SHOTS") is { Length: > 0 } heldShots)
+        {
+            await page.ScreenshotAsync(new() { Path = Path.Combine(heldShots, "post-hold-dated.png") });
+        }
+
         await page.ClickAsync("[data-testid='post-hold-lift']");
         await Expect(page.Locator("[data-testid='post-hold-line']")).ToHaveCountAsync(0);
+        await Expect(page.Locator("[data-testid='post-review-line']")).ToContainTextAsync("Publishes by itself on 1 Mar 2127, 09:00");
         await Expect(page.Locator("[data-testid='post-publish']")).ToBeVisibleAsync();
     }
 

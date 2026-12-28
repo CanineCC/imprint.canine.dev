@@ -122,6 +122,25 @@ public sealed class AuthoringPostApiTests(AuthoringPostApiHost host) : IClassFix
     private async Task<string> StatusOf(string post) =>
         (await Send(HttpMethod.Get, $"/api/authoring/posts/{post}")).GetProperty("status").GetString()!;
 
+    // Incident 2026-12-28: nothing told whoever dated or submitted a held post that its time would pass it by.
+    [Fact]
+    public async Task Dating_and_submitting_a_held_post_warns_until_the_hold_is_lifted()
+    {
+        var post = await APost();
+        await Send(HttpMethod.Put, $"/api/authoring/posts/{post}/hold", new { Reason = "Waits for figures." });
+
+        var dated = await Send(HttpMethod.Put, $"/api/authoring/posts/{post}/schedule", new { PublishAt = GoLive });
+        var submitted = await Send(HttpMethod.Post, $"/api/authoring/posts/{post}/submit-review", new { });
+
+        Assert.Contains("The hold says: Waits for figures.", dated.GetProperty("warning").GetString(), StringComparison.Ordinal);
+        Assert.Contains("The hold says: Waits for figures.", submitted.GetProperty("warning").GetString(), StringComparison.Ordinal);
+        Assert.Equal(GoLive, await PublishAtOf(post));
+
+        await Send(HttpMethod.Put, $"/api/authoring/posts/{post}/hold", new { Reason = (string?)null });
+        var again = await Send(HttpMethod.Put, $"/api/authoring/posts/{post}/schedule", new { PublishAt = GoLive.AddDays(1) });
+        Assert.Equal(JsonValueKind.Null, again.GetProperty("warning").ValueKind);
+    }
+
     // The same defect one step earlier: post.submitted-for-review also carries the resulting date,
     // so submitting with no proposal unscheduled the post before the reviewer ever saw it.
     [Fact]

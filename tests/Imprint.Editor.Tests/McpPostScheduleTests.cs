@@ -32,11 +32,16 @@ public sealed class McpPostScheduleTests
         }
     }
 
-    private static (PostId Id, PostList Posts) APost()
+    private static (PostId Id, PostList Posts) APost(string? hold = null)
     {
         var id = PostId.New();
         Slug.TryCreate("hello", out var slug, out _);
         var post = Post.Create(id, SiteId.New(), slug, new Locale("en"), "Hello");
+        if (hold is not null)
+        {
+            post.SetHold(hold);
+        }
+
         var posts = new PostList();
         long position = 0, version = 0;
         foreach (var @event in post.UncommittedEvents)
@@ -77,6 +82,35 @@ public sealed class McpPostScheduleTests
 
         Assert.True(Json(result).GetProperty("ok").GetBoolean());
         Assert.Null(Assert.IsType<SchedulePostCmd>(Assert.Single(dispatcher.Dispatched)).PublishAt);
+    }
+
+    // Incident 2026-12-28: a held post was given a time, the answer said only "ok", and the time passed unnoticed.
+    [Fact]
+    public async Task Scheduling_a_held_post_saves_the_time_and_warns_with_the_holds_reason()
+    {
+        var (id, posts) = APost(hold: "Waits for the owner's approval.");
+        var dispatcher = new FakeDispatcher();
+
+        var result = Json(await ImprintAuthoringMcpTools.SchedulePostPublish(id.Compact, "2126-12-18T09:00:00+01:00", dispatcher, Config, posts));
+
+        Assert.True(result.GetProperty("ok").GetBoolean());
+        Assert.IsType<SchedulePostCmd>(Assert.Single(dispatcher.Dispatched));
+        var warning = result.GetProperty("warning").GetString();
+        Assert.Contains("will not go live on 18 Dec 2126, 09:00", warning, StringComparison.Ordinal);
+        Assert.EndsWith("The hold says: Waits for the owner's approval.", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task No_hold_or_no_time_gives_no_warning()
+    {
+        var (free, freePosts) = APost();
+        var (held, heldPosts) = APost(hold: "Waits.");
+
+        var scheduled = Json(await ImprintAuthoringMcpTools.SchedulePostPublish(free.Compact, "2126-12-18T09:00:00+01:00", new FakeDispatcher(), Config, freePosts));
+        var cancelled = Json(await ImprintAuthoringMcpTools.SchedulePostPublish(held.Compact, null, new FakeDispatcher(), Config, heldPosts));
+
+        Assert.Equal(JsonValueKind.Null, scheduled.GetProperty("warning").ValueKind);
+        Assert.Equal(JsonValueKind.Null, cancelled.GetProperty("warning").ValueKind);
     }
 
     [Theory]

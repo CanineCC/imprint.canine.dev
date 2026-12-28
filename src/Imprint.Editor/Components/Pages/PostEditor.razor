@@ -485,6 +485,11 @@ else
             $"With {who} for review{Scheduled()}. Nothing publishes until {(SeveralReviewers ? "one of them approves" : "they approve")} it.",
         PostStatus.ChangesRequested =>
             $"Sent back{(SentBackBy is { } who ? $" by {who}" : "")}: {_reviewNote}",
+        // Before the two below: on a held post neither "publishes by itself" nor "no date yet" is true.
+        PostStatus.Approved or PostStatus.Scheduled when HoldNotice.For(_hold, _publishAt, DateTimeOffset.UtcNow) is { } notice =>
+            _review == PostReview.Approved ? $"Approved. {notice}" : notice,
+        PostStatus.Approved when _publishAt is not null =>
+            $"Approved. It was due{Scheduled()} and goes live by itself within a minute.",
         PostStatus.Approved =>
             "Approved, with no date yet — it stays here until someone sets one.",
         PostStatus.Scheduled =>
@@ -495,6 +500,8 @@ else
             $"The changes are with {who} for review. The live article stays as it is until they are approved and published.",
         PostStatus.Modified when _review == PostReview.ChangesRequested =>
             $"The changes were sent back{(SentBackBy is { } who ? $" by {who}" : "")}: {_reviewNote}",
+        PostStatus.Modified when ChangesApproved && HoldNotice.For(_hold, _publishAt, DateTimeOffset.UtcNow) is { } notice =>
+            $"The changes are approved. {notice}",
         PostStatus.Modified when ChangesApproved && IsFuture =>
             $"The changes are approved and go live by themselves{Scheduled()}.",
         PostStatus.Modified when ChangesApproved =>
@@ -623,6 +630,20 @@ else
         if (await Commands.Run(new SchedulePost(_id, at)))
         {
             ApplyPost(await Store.LoadOrDefault<Post>(_id.Stream) ?? _post!);
+            if (at is not null)
+            {
+                WarnIfHeld();
+            }
+        }
+    }
+
+    /// <summary>A hold outlives a signature and a date, so both say so at once: an error toast, because those
+    /// stay until dismissed. The hold line on the page has the button that lifts it.</summary>
+    private void WarnIfHeld()
+    {
+        if (HoldNotice.For(_hold, _publishAt, DateTimeOffset.UtcNow) is { } notice)
+        {
+            Toasts.Error(notice);
         }
     }
 
@@ -646,6 +667,7 @@ else
         {
             Toasts.Show($"Sent to {Recipients} for review.");
             ApplyPost(await Store.LoadOrDefault<Post>(_id.Stream) ?? _post!);
+            WarnIfHeld();
         }
     }
 
@@ -659,12 +681,16 @@ else
 
         if (await Commands.Run(new ApprovePostReview(_id, box.At)))
         {
-            Toasts.Show(box.At is { } at
-                ? $"Approved — it goes live {EditorialTime.ForAuthor(at)}."
-                : _post?.IsPublished == true
-                    ? "Approved. Publish changes puts them live."
-                    : "Approved. It waits until a date is set.");
+            // On a held post "it goes live" would be untrue: the signature stands, and the hold still stops it.
+            Toasts.Show(_hold is not null
+                ? "Approved."
+                : box.At is { } at
+                    ? $"Approved — it goes live {EditorialTime.ForAuthor(at)}."
+                    : _post?.IsPublished == true
+                        ? "Approved. Publish changes puts them live."
+                        : "Approved. It waits until a date is set.");
             ApplyPost(await Store.LoadOrDefault<Post>(_id.Stream) ?? _post!);
+            WarnIfHeld();
         }
     }
 

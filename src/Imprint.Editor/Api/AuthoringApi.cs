@@ -1016,12 +1016,12 @@ public static class AuthoringApi
         // The go-live instant, absolute (ISO 8601 with an offset). Null clears it to "to be
         // decided" — which is a decision to wait, not a decision to publish now.
         api.MapPut("/posts/{postId}/schedule", async (
-            string postId, PostScheduleRequest? body, ICommandDispatcher dispatcher, CancellationToken ct) =>
+            string postId, PostScheduleRequest? body, ICommandDispatcher dispatcher, PostList posts, CancellationToken ct) =>
         {
             if (!TryPostId(postId, out var pid)) return Results.BadRequest(new { error = "invalid postId" });
             var result = await DispatchAs(dispatcher, actor, new SchedulePostCmd(pid, body?.PublishAt), ct);
             return result.Succeeded
-                ? Results.Ok(new { postId = pid.Compact, publishAt = body?.PublishAt })
+                ? Results.Ok(new { postId = pid.Compact, publishAt = body?.PublishAt, warning = HoldWarning(posts.Get(pid), body?.PublishAt) })
                 : Results.BadRequest(new { error = "schedule failed", details = result.Errors });
         });
 
@@ -1088,7 +1088,7 @@ public static class AuthoringApi
             var result = await DispatchAs(dispatcher, actor,
                 new SubmitPostForReviewCmd(pid, locale, proposed, body?.Note), ct);
             return result.Succeeded
-                ? Results.Ok(new { postId = pid.Compact, status = "InReview", proposedPublishAt = proposed })
+                ? Results.Ok(new { postId = pid.Compact, status = "InReview", proposedPublishAt = proposed, warning = HoldWarning(post, proposed) })
                 : Results.BadRequest(new { error = "submit failed", details = result.Errors });
         });
 
@@ -1982,6 +1982,14 @@ public static class AuthoringApi
     public sealed record PostTitleRequest2(string? Locale, string Title);
 
     /// <summary>The go-live instant, or null for "to be decided".</summary>
+    /// <summary>What a caller that sets a go-live time on a held post is told, with the hold's own reason: the
+    /// time is saved, but nothing publishes the post until the hold is lifted. Null when there is no time to
+    /// miss or no hold.</summary>
+    internal static string? HoldWarning(PostSummary? post, DateTimeOffset? publishAt) =>
+        publishAt is not null && Imprint.Editor.Services.HoldNotice.For(post?.Hold, publishAt, DateTimeOffset.UtcNow) is { } notice
+            ? $"{notice} The hold says: {post!.Hold}"
+            : null;
+
     public sealed record PostScheduleRequest(DateTimeOffset? PublishAt);
     public sealed record PostHoldRequest(string? Reason);
 

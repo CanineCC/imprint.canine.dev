@@ -1420,7 +1420,7 @@ public sealed class ImprintAuthoringMcpTools
         if (!TryInstant(proposedPublishAt, out var at)) return Fail($"'{proposedPublishAt}' is not an ISO 8601 instant");
         var tag = sites.Get(post.SiteId)?.DefaultLocale.Value ?? "en";
         return await Dispatch(dispatcher, config, new SubmitPostForReviewCmd(pid, tag, at, note), ct,
-            () => new { ok = true, postId = pid.Compact, status = "InReview", proposedPublishAt = at });
+            () => new { ok = true, postId = pid.Compact, status = "InReview", proposedPublishAt = at, warning = AuthoringApi.HoldWarning(post, at) });
     }
 
     // Sending back is the half of a review a service may do: it can only STOP a post going live, so the
@@ -1699,18 +1699,18 @@ public sealed class ImprintAuthoringMcpTools
     }
 
     [McpServerTool(Name = "schedule_post_publish")]
-    [Description("Set, move or cancel ONE post's go-live time, like schedule_page_publish for a page: an absolute instant WITH its offset (e.g. 2026-12-18T09:00:00+01:00), or omit it to cancel ('to be decided', which never means now). The scheduler publishes the post by itself when the time comes, through the same command as the editor's Publish button. On a site with a reviewer it goes out only once approved; an approved post is never published before its go-live time, so moving the time is how an approved post goes sooner or later. Returns the post as list_posts shows it.")]
+    [Description("Set, move or cancel ONE post's go-live time, like schedule_page_publish for a page: an absolute instant WITH its offset (e.g. 2026-12-18T09:00:00+01:00), or omit it to cancel ('to be decided', which never means now). The scheduler publishes the post by itself when the time comes, through the same command as the editor's Publish button. On a site with a reviewer it goes out only once approved; an approved post is never published before its go-live time, so moving the time is how an approved post goes sooner or later. A post on hold does not go out at its time: the answer then carries a 'warning' with the hold's reason; pass it on to the person.")]
     public static async Task<object> SchedulePostPublish(
         [Description("The post id.")] string postId,
         [Description("When it goes live, ISO 8601 with offset; omit to cancel the schedule.")] string? publishAt,
         ICommandDispatcher dispatcher, IConfiguration config, PostList posts, CancellationToken ct = default)
     {
         if (!AuthoringApi.TryPostIdPublic(postId, out var pid)) return Fail("invalid postId");
-        if (posts.Get(pid) is null) return Fail("unknown post");
+        if (posts.Get(pid) is not { } post) return Fail("unknown post");
         if (!TryInstantWithOffset(publishAt, out var at))
             return Fail($"'{publishAt}' is not an ISO 8601 instant with an offset (e.g. 2026-12-18T09:00:00+01:00)");
         return await Dispatch(dispatcher, config, new SchedulePostCmd(pid, at), ct,
-            () => new { ok = true, postId = pid.Compact, publishAt = at, cancelled = at is null });
+            () => new { ok = true, postId = pid.Compact, publishAt = at, cancelled = at is null, warning = AuthoringApi.HoldWarning(post, at) });
     }
 
     [McpServerTool(Name = "unpublish_post")]
