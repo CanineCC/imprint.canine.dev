@@ -12,13 +12,16 @@ using Microsoft.Extensions.Logging;
 namespace Imprint.Authoring.Features.LinkedInUpdates;
 
 /// <summary>
-/// Sends each LinkedIn update at its time, as its sender, with its images, so a plan made weeks ahead goes out
+/// Sends each LinkedIn update at its time, as its sender, with its images or its video, so a plan made weeks ahead goes out
 /// without anyone being awake for it (LinkedIn's API cannot hold a post for a later date itself).
 ///
 /// <para>At most once, as for an article's post: the attempt is recorded before LinkedIn is called, and a result
 /// that is not known is never sent again on its own. An update more than <see cref="LinkedInUpdateOptions.MaxLate"/>
 /// past its time is held back as missed instead: a post written for a Tuesday morning should not appear on Friday
 /// because the server was down.</para>
+///
+/// <para>A repost goes out on the post its original became, so it waits until that is on LinkedIn; if it does not get
+/// there in time the repost is missed. It is never sent as a post without what it reposts.</para>
 ///
 /// <para>An update's first comment goes out after its post, as the same sender, by the same rules and with a record
 /// of its own: whatever happens to the comment, the post that went out stays Posted and is never sent again.</para>
@@ -71,16 +74,19 @@ public sealed class DueLinkedInUpdatePoster(
         {
             var site = sites.Get(update.SiteId);
             var sender = site?.LinkedInSenders.FirstOrDefault(s => s.Key == update.Sender);
+            var original = update.RepostOf is { } reposted ? updates.Get(reposted) : null;
             var problem = site is { IsArchived: true }
                 ? $"The site '{site.Name}' is archived: restore it, or cancel the update."
                 : sender is null
                 ? $"Sender '{update.Sender}' is no longer one of the site's LinkedIn senders."
                 : !linkedIn.IsConfiguredFor(sender.OrganizationUrn)
                     ? $"Sender '{update.Sender}' is not connected to LinkedIn (or the connection has expired): connect it in the editor."
-                    : null;
+                    : update.RepostOf is not null && original is not { State: LinkedInUpdateState.Posted, Urn.Length: > 0 }
+                        ? $"The update it reposts is {original?.State.ToString().ToLowerInvariant() ?? "gone"}, not on LinkedIn."
+                        : null;
 
             // A late update is missed whatever else is wrong with it; within the window, a problem may still be
-            // fixed (a connection renewed), so it waits.
+            // fixed (a connection renewed, the post it reposts gone out), so it waits.
             if (update.State is LinkedInUpdateState.Scheduled && now - update.PublishAt > options.MaxLate)
             {
                 await Miss(update, problem ?? $"Its time passed more than {options.MaxLate.TotalHours:0} hours ago: give it a new time.", now);
@@ -99,7 +105,21 @@ public sealed class DueLinkedInUpdatePoster(
                 continue;
             }
 
-            await Send(update, sender!, images, now, ct);
+            if (update.Video is not { } film)
+            {
+                await Send(update, sender!, images, null, original?.Urn, now, ct);
+                continue;
+            }
+
+            if (assets.Get(film.AssetId) is not { OriginalStorageKey.Length: > 0 } asset)
+            {
+                await Miss(update, "The video is no longer in the media library: choose it again.", now);
+                continue;
+            }
+
+            // The uploaded MP4, not the WebM made from it: MP4 is what LinkedIn takes. Read as it is sent, never whole.
+            await using var content = await media.Open(asset.OriginalStorageKey, ct);
+            await Send(update, sender!, images, new LinkedInUpdateVideoFile(content, film.Title), null, now, ct);
         }
 
         // Read after the posts above were recorded: a post that went out in this pass has its first comment sent
@@ -172,7 +192,9 @@ public sealed class DueLinkedInUpdatePoster(
             missed.Succeeded ? "" : " (not recorded: " + string.Join("; ", missed.Errors) + ")");
     }
 
-    private async Task Send(LinkedInUpdateRow update, LinkedInSender sender, IReadOnlyList<LinkedInUpdateImageFile> images, DateTimeOffset now, CancellationToken ct)
+    private async Task Send(
+        LinkedInUpdateRow update, LinkedInSender sender, IReadOnlyList<LinkedInUpdateImageFile> images, LinkedInUpdateVideoFile? video,
+        string? repostOf, DateTimeOffset now, CancellationToken ct)
     {
         var started = await dispatcher.Dispatch(new StartLinkedInUpdate(update.Id, Sha256(update), now), ct);
         if (!started.Succeeded)
@@ -184,7 +206,7 @@ public sealed class DueLinkedInUpdatePoster(
         LinkedInSendResult result;
         try
         {
-            result = await linkedIn.PostUpdateAsync(new LinkedInUpdateRequest(sender.OrganizationUrn, update.Text, images), ct);
+            result = await linkedIn.PostUpdateAsync(new LinkedInUpdateRequest(sender.OrganizationUrn, update.Text, images, video, repostOf), ct);
         }
         catch (Exception ex)
         {
@@ -228,7 +250,9 @@ public sealed class DueLinkedInUpdatePoster(
     }
 
     private static string Sha256(LinkedInUpdateRow update) =>
-        Sha256(update.Sender + "\n" + update.Text + "\n" + string.Join(",", update.Images.Select(i => i.AssetId.Compact)));
+        Sha256(update.Sender + "\n" + update.Text + "\n" + string.Join(",", update.Images.Select(i => i.AssetId.Compact))
+            + (update.Video is { } video ? "video:" + video.AssetId.Compact : "")
+            + (update.RepostOf is { } original ? "repost:" + original.Compact : ""));
 
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

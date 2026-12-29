@@ -5,8 +5,14 @@ namespace Imprint.Authoring.Features.LinkedInUpdates;
 /// <summary>One image as it goes to LinkedIn: the bytes, their type, and the alt text.</summary>
 public sealed record LinkedInUpdateImageFile(byte[] Content, string ContentType, string Alt);
 
-/// <summary>A standalone post: who posts it (a member or a page), the text, and its images in order.</summary>
-public sealed record LinkedInUpdateRequest(string AuthorUrn, string Commentary, IReadOnlyList<LinkedInUpdateImageFile> Images);
+/// <summary>The video as it goes to LinkedIn: the uploaded MP4 (read in parts, never whole into memory) and its title.</summary>
+public sealed record LinkedInUpdateVideoFile(Stream Content, string Title);
+
+/// <summary>A standalone post: who posts it (a member or a page), the text, and its images in order or its video; or a
+/// repost, when <paramref name="RepostOf"/> is the URN of the post it reposts.</summary>
+public sealed record LinkedInUpdateRequest(
+    string AuthorUrn, string Commentary, IReadOnlyList<LinkedInUpdateImageFile> Images, LinkedInUpdateVideoFile? Video = null,
+    string? RepostOf = null);
 
 /// <summary>A first comment on a post that went out: the same author, the post's URN, and the comment's plain text.</summary>
 public sealed record LinkedInCommentRequest(string AuthorUrn, string PostUrn, string Text);

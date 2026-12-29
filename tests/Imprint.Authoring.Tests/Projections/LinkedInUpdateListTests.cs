@@ -78,4 +78,21 @@ public sealed class LinkedInUpdateListTests
 
         Assert.Empty(_model.PlannedForSite(Site));
     }
+
+    [Fact]
+    public void A_row_carries_the_video_and_an_edit_without_one_removes_it()
+    {
+        var id = LinkedInUpdateId.New();
+        var film = new LinkedInUpdateVideo(AssetId.New(), "The film");
+        Apply(id, new LinkedInUpdateScheduled(id, Site, "jimmy", "Zero.", [], Day1, Day1));
+        Apply(id, new LinkedInUpdateEdited("jimmy", "Zero.", [], Day1, Day1, Video: film));
+        Assert.Equal(film, _model.Get(id)!.Video);
+
+        Apply(id, new LinkedInUpdateEdited("jimmy", "Zero.", [], Day1, Day1));
+        Assert.Null(_model.Get(id)!.Video);
+
+        var other = LinkedInUpdateId.New();
+        Apply(other, new LinkedInUpdateScheduled(other, Site, "jimmy", "Zero.", [], Day1, Day1, Video: film));
+        Assert.Equal(film, _model.Get(other)!.Video);
+    }
 }

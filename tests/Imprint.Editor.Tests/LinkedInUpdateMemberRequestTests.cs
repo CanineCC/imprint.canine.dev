@@ -163,6 +163,20 @@ public sealed class LinkedInUpdateMemberRequestTests : IDisposable
     }
 
     [Fact]
+    public async Task A_repost_is_one_post_with_the_members_text_that_names_the_post_it_reposts()
+    {
+        var (client, http) = Client();
+        http.Answers.Enqueue(Created("urn:li:share:4"));
+
+        var result = await client.PostUpdateAsync(Request(0) with { RepostOf = "urn:li:ugcPost:99" }, CancellationToken.None);
+
+        Assert.Equal((LinkedInSendStatus.Posted, "urn:li:share:4"), (result.Status, result.Urn));
+        Assert.Equal(
+            [Post("{\"author\":\"urn:li:person:Ab3\"," + Commentary + "," + Envelope + ",\"reshareContext\":{\"parent\":\"urn:li:ugcPost:99\"}}")],
+            http.Requests);
+    }
+
+    [Fact]
     public async Task A_member_whose_connection_has_expired_is_refused_without_a_call()
     {
         var handler = new FakeHandler();

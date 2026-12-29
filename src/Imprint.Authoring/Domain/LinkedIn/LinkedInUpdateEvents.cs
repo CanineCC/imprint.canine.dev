@@ -9,32 +9,38 @@ namespace Imprint.Authoring.Domain.LinkedIn.Events;
 /// <summary>An update is planned: who sends it, what it says, its images, and when it goes out; and the first
 /// comment posted under it once it is out (null for none).</summary>
 /// <remarks><paramref name="FirstComment"/> was added on 2026-11-10 as an optional last field: an update stored
-/// before then has none in its JSON and reads as null, so the stored events replay unchanged.</remarks>
+/// before then has none in its JSON and reads as null, so the stored events replay unchanged. <paramref name="Video"/>
+/// (what the update carries instead of images; null for none) and <paramref name="RepostOf"/> (the update whose post this
+/// one reposts; null for none) were added the same way on 2026-12-29.</remarks>
 [EventType("linkedin-update.scheduled")]
 public sealed record LinkedInUpdateScheduled(
     LinkedInUpdateId Id, SiteId SiteId, string Sender, string Text, IReadOnlyList<LinkedInUpdateImage> Images,
-    DateTimeOffset PublishAt, DateTimeOffset At, string? FirstComment = null)
+    DateTimeOffset PublishAt, DateTimeOffset At, string? FirstComment = null, LinkedInUpdateVideo? Video = null,
+    LinkedInUpdateId? RepostOf = null)
 {
     // A record compares a list by reference; the images are compared by content (as SiteLinkedInSendersChanged does).
     public bool Equals(LinkedInUpdateScheduled? other) =>
         other is not null && (Id, SiteId, Sender, Text, PublishAt, At, FirstComment) == (other.Id, other.SiteId, other.Sender, other.Text, other.PublishAt, other.At, other.FirstComment)
+        && (Video, RepostOf) == (other.Video, other.RepostOf)
         && Images.SequenceEqual(other.Images);
 
-    public override int GetHashCode() => HashCode.Combine(Id, SiteId, Sender, Text, PublishAt, At, Images.Count, FirstComment);
+    public override int GetHashCode() => HashCode.Combine(Id, SiteId, Sender, Text, PublishAt, At, Images.Count, (FirstComment, Video, RepostOf));
 }
 
 /// <summary>An update that has not gone out was changed; it is Scheduled again for <paramref name="PublishAt"/>.
-/// Everything is restated, the first comment too (null for none; optional for the reason the scheduled event gives).</summary>
+/// Everything is restated, the first comment, the video and what it reposts too (null for none; optional for the reason the scheduled
+/// event gives).</summary>
 [EventType("linkedin-update.edited")]
 public sealed record LinkedInUpdateEdited(
     string Sender, string Text, IReadOnlyList<LinkedInUpdateImage> Images, DateTimeOffset PublishAt, DateTimeOffset At,
-    string? FirstComment = null)
+    string? FirstComment = null, LinkedInUpdateVideo? Video = null, LinkedInUpdateId? RepostOf = null)
 {
     public bool Equals(LinkedInUpdateEdited? other) =>
-        other is not null && (Sender, Text, PublishAt, At, FirstComment) == (other.Sender, other.Text, other.PublishAt, other.At, other.FirstComment)
+        other is not null && (Sender, Text, PublishAt, At, FirstComment, Video, RepostOf)
+            == (other.Sender, other.Text, other.PublishAt, other.At, other.FirstComment, other.Video, other.RepostOf)
         && Images.SequenceEqual(other.Images);
 
-    public override int GetHashCode() => HashCode.Combine(Sender, Text, PublishAt, At, Images.Count, FirstComment);
+    public override int GetHashCode() => HashCode.Combine(Sender, Text, PublishAt, At, Images.Count, FirstComment, Video, RepostOf);
 }
 
 [EventType("linkedin-update.cancelled")]

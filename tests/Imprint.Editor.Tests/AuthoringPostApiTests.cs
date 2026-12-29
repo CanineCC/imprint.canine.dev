@@ -1,8 +1,10 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Imprint.Authoring;
+using Imprint.Authoring.Features.Assets.ProcessUploadedAsset;
 using Imprint.Editor.Api;
 using Imprint.EventSourcing;
+using Imprint.Media;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +35,8 @@ public sealed class AuthoringPostApiHost : IAsyncLifetime
         var builder = WebApplication.CreateBuilder();
         builder.Configuration[AuthoringApi.TokenKey] = Token;
         builder.Services.AddImprintAuthoring($"Data Source={Path.Combine(_dataDirectory, "imprint.db")}");
+        builder.Services.AddSingleton<AssetProcessingQueue>(); // the upload queues its processing; no worker takes it here
+        builder.Services.AddImprintMedia(new MediaOptions { RootPath = Path.Combine(_dataDirectory, "media") });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
 

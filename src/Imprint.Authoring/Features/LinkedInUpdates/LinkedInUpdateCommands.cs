@@ -6,17 +6,17 @@ using Imprint.EventSourcing;
 
 namespace Imprint.Authoring.Features.LinkedInUpdates;
 
-/// <summary>Plan a LinkedIn update on a site: the sender key, the text, the images (media assets with alt text), the
-/// time it goes out, and optionally a first comment posted under it as the same sender once it is out.</summary>
+/// <summary>Plan a LinkedIn update on a site: the sender key, the text, the images (media assets with alt text) or the
+/// video (a media asset with a title) or the update it reposts, the time it goes out, and optionally a first comment posted under it as the same sender once it is out.</summary>
 public sealed record ScheduleLinkedInUpdate(
     LinkedInUpdateId Id, SiteId SiteId, string Sender, string Text, IReadOnlyList<LinkedInUpdateImage> Images,
-    DateTimeOffset PublishAt, string? FirstComment = null) : ICommand;
+    DateTimeOffset PublishAt, string? FirstComment = null, LinkedInUpdateVideo? Video = null, LinkedInUpdateId? RepostOf = null) : ICommand;
 
 /// <summary>Change an update that has not gone out (or was missed, or refused for good): it is scheduled again.
-/// Everything is restated, the first comment too (null or blank for none).</summary>
+/// Everything is restated, the first comment, the video and what it reposts too (null for none).</summary>
 public sealed record EditLinkedInUpdate(
     LinkedInUpdateId Id, string Sender, string Text, IReadOnlyList<LinkedInUpdateImage> Images, DateTimeOffset PublishAt,
-    string? FirstComment = null) : ICommand;
+    string? FirstComment = null, LinkedInUpdateVideo? Video = null, LinkedInUpdateId? RepostOf = null) : ICommand;
 
 public sealed record CancelLinkedInUpdate(LinkedInUpdateId Id) : ICommand;
 
@@ -37,11 +37,12 @@ public sealed record RecordLinkedInUpdateCommentOutcome(LinkedInUpdateId Id, Lin
 
 public sealed record MissLinkedInUpdateComment(LinkedInUpdateId Id, string Reason, DateTimeOffset At) : ICommand;
 
-/// <summary>The checks that need read models: the sender is one of the site's, and every image is in the library.
-/// Both may change after the check (a sender removed, an asset deleted); the scheduler checks again when it sends.</summary>
+/// <summary>The checks that need read models: the sender is one of the site's, every image is in the library, and
+/// the video is there and is a file LinkedIn takes; and what it reposts is an update that can go out before it.
+/// All may change after the check (a sender removed, an asset deleted); the scheduler checks again when it sends.</summary>
 internal static class LinkedInUpdateChecks
 {
-    public static string? Problem(SiteOverview sites, AssetLibrary assets, SiteId siteId, string sender, IReadOnlyList<LinkedInUpdateImage> images)
+    public static string? Problem(SiteOverview sites, AssetLibrary assets, SiteId siteId, string sender, IReadOnlyList<LinkedInUpdateImage> images, LinkedInUpdateVideo? video)
     {
         var site = sites.Get(siteId);
         if (site is null)
@@ -59,38 +60,81 @@ internal static class LinkedInUpdateChecks
         }
 
         var missing = (images ?? []).FirstOrDefault(i => assets.Get(i.AssetId) is null);
-        return missing is null ? null : $"Image {missing.AssetId.Compact} is not in the media library.";
+        return missing is null ? VideoProblem(assets, video) : $"Image {missing.AssetId.Compact} is not in the media library.";
+    }
+
+    /// <summary>What it reposts may belong to another site: a person's profile and the company page are often senders of two.</summary>
+    public static string? RepostProblem(LinkedInUpdateList updates, LinkedInUpdateId? repostOf, DateTimeOffset publishAt)
+    {
+        if (repostOf is not { } id)
+        {
+            return null;
+        }
+
+        return updates.Get(id) switch
+        {
+            null => $"There is no such update to repost: {id.Compact}.",
+            { State: LinkedInUpdateState.Cancelled } => $"The update to repost, {id.Compact}, is cancelled.",
+            { State: not LinkedInUpdateState.Posted } original when publishAt < original.PublishAt =>
+                $"The repost's time is before the post it reposts goes out ({original.PublishAt:yyyy-MM-dd HH:mm zzz}): give it a later one.",
+            _ => null,
+        };
+    }
+
+    // Said when the update is planned, weeks before LinkedIn would have refused the file.
+    private static string? VideoProblem(AssetLibrary assets, LinkedInUpdateVideo? video)
+    {
+        if (video is null)
+        {
+            return null;
+        }
+
+        if (assets.Get(video.AssetId) is not { } asset)
+        {
+            return $"Video {video.AssetId.Compact} is not in the media library.";
+        }
+
+        if (asset.ContentType != LinkedInUpdateVideo.ContentType)
+        {
+            return $"LinkedIn takes a video as MP4; '{asset.FileName}' is {asset.ContentType}.";
+        }
+
+        return asset.ByteSize is < LinkedInUpdateVideo.MinBytes or > LinkedInUpdateVideo.MaxBytes
+            ? $"LinkedIn takes a video of 75 KB to 500 MB; '{asset.FileName}' is {asset.ByteSize:N0} bytes."
+            : null;
     }
 }
 
-public sealed class ScheduleLinkedInUpdateHandler(IAggregateStore store, SiteOverview sites, AssetLibrary assets)
+public sealed class ScheduleLinkedInUpdateHandler(IAggregateStore store, SiteOverview sites, AssetLibrary assets, LinkedInUpdateList updates)
     : ICommandHandler<ScheduleLinkedInUpdate>
 {
     public async Task<Result> Handle(ScheduleLinkedInUpdate cmd, CancellationToken ct)
     {
-        if (LinkedInUpdateChecks.Problem(sites, assets, cmd.SiteId, cmd.Sender, cmd.Images) is { } problem)
+        if ((LinkedInUpdateChecks.Problem(sites, assets, cmd.SiteId, cmd.Sender, cmd.Images, cmd.Video)
+            ?? LinkedInUpdateChecks.RepostProblem(updates, cmd.RepostOf, cmd.PublishAt)) is { } problem)
         {
             return Result.Fail(problem);
         }
 
-        var update = LinkedInUpdate.Schedule(cmd.Id, cmd.SiteId, cmd.Sender, cmd.Text, cmd.Images, cmd.PublishAt, TimeProvider.System.GetUtcNow(), cmd.FirstComment);
+        var update = LinkedInUpdate.Schedule(cmd.Id, cmd.SiteId, cmd.Sender, cmd.Text, cmd.Images, cmd.PublishAt, TimeProvider.System.GetUtcNow(), cmd.FirstComment, cmd.Video, cmd.RepostOf);
         await store.Save(update, ct);
         return Result.Ok();
     }
 }
 
-public sealed class EditLinkedInUpdateHandler(IAggregateStore store, SiteOverview sites, AssetLibrary assets)
+public sealed class EditLinkedInUpdateHandler(IAggregateStore store, SiteOverview sites, AssetLibrary assets, LinkedInUpdateList updates)
     : ICommandHandler<EditLinkedInUpdate>
 {
     public async Task<Result> Handle(EditLinkedInUpdate cmd, CancellationToken ct)
     {
         var update = await store.Load<LinkedInUpdate>(cmd.Id.Stream, ct);
-        if (LinkedInUpdateChecks.Problem(sites, assets, update.SiteId, cmd.Sender, cmd.Images) is { } problem)
+        if ((LinkedInUpdateChecks.Problem(sites, assets, update.SiteId, cmd.Sender, cmd.Images, cmd.Video)
+            ?? LinkedInUpdateChecks.RepostProblem(updates, cmd.RepostOf, cmd.PublishAt)) is { } problem)
         {
             return Result.Fail(problem);
         }
 
-        update.Edit(cmd.Sender, cmd.Text, cmd.Images, cmd.PublishAt, TimeProvider.System.GetUtcNow(), cmd.FirstComment);
+        update.Edit(cmd.Sender, cmd.Text, cmd.Images, cmd.PublishAt, TimeProvider.System.GetUtcNow(), cmd.FirstComment, cmd.Video, cmd.RepostOf);
         await store.Save(update, ct);
         return Result.Ok();
     }

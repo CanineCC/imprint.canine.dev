@@ -10,10 +10,10 @@ using Imprint.Authoring.Features.LinkedInUpdates;
 namespace Imprint.Editor.LinkedIn;
 
 /// <summary>
-/// A standalone update through LinkedIn's Images and Posts APIs, as its sender: a member through their own
+/// A standalone update through LinkedIn's Images, Videos and Posts APIs, as its sender: a member through their own
 /// connection, or a page (<c>urn:li:organization:</c>) through the page connection. Each image goes up first, owned
 /// by the sender, then one post carries them. An image that cannot go up means nothing was posted, so that refusal is
-/// safe to repeat; the post itself is read like an article's (<see cref="LinkedInAnswers"/>). A first comment goes
+/// safe to repeat; a video goes up the same way through the Videos API (<see cref="LinkedInVideoUpload"/>). The post itself is read like an article's (<see cref="LinkedInAnswers"/>). A first comment goes
 /// through the Comments API as the same sender, once the post is out.
 /// </summary>
 public sealed partial class LinkedInUpdateClient(
@@ -50,8 +50,20 @@ public sealed partial class LinkedInUpdateClient(
             images.Add((urn!, image.Alt));
         }
 
+        (string Urn, string Title)? video = null;
+        if (request.Video is { } film)
+        {
+            var (urn, refusal) = await new LinkedInVideoUpload(http, caller, logger, _clock).Send(request.AuthorUrn, film.Content, ct);
+            if (refusal is not null)
+            {
+                return refusal;
+            }
+
+            video = (urn!, film.Title);
+        }
+
         using var response = await caller.Send(http, token => Json(
-            HttpMethod.Post, $"{caller.App.ApiBase.TrimEnd('/')}/rest/posts", Body(request.AuthorUrn, request.Commentary, images), token, caller.App), ct);
+            HttpMethod.Post, $"{caller.App.ApiBase.TrimEnd('/')}/rest/posts", Body(request.AuthorUrn, request.Commentary, images, video, request.RepostOf), token, caller.App), ct);
         return response.StatusCode == HttpStatusCode.Unauthorized && caller.IsPage
             ? NotRenewed()
             : await LinkedInAnswers.Interpret(response, _clock.GetUtcNow(), ct);
@@ -80,7 +92,8 @@ public sealed partial class LinkedInUpdateClient(
             : await LinkedInAnswers.Interpret(response, _clock.GetUtcNow(), ct);
     }
 
-    internal static JsonObject Body(string author, string commentary, IReadOnlyList<(string Urn, string Alt)> images)
+    internal static JsonObject Body(string author, string commentary, IReadOnlyList<(string Urn, string Alt)> images, (string Urn, string Title)? video = null,
+        string? repostOf = null)
     {
         var body = new JsonObject
         {
@@ -96,7 +109,16 @@ public sealed partial class LinkedInUpdateClient(
             ["lifecycleState"] = "PUBLISHED",
             ["isReshareDisabledByAuthor"] = false,
         };
-        if (images.Count == 1)
+        if (repostOf is not null)
+        {
+            // LinkedIn finds the post it all began with (the root) itself.
+            body["reshareContext"] = new JsonObject { ["parent"] = repostOf };
+        }
+        else if (video is { } film)
+        {
+            body["content"] = new JsonObject { ["media"] = new JsonObject { ["id"] = film.Urn, ["title"] = film.Title } };
+        }
+        else if (images.Count == 1)
         {
             body["content"] = new JsonObject { ["media"] = Image(images[0]) };
         }

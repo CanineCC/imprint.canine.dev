@@ -108,6 +108,44 @@ public sealed class LinkedInUpdatesTests(EditorFixture fixture)
         Assert.Equal(("Try Assure on your own code: https://assure.canine.dev/", "Waiting"),
             (theirs["firstComment"]!["text"]!.GetValue<string>(), theirs["firstComment"]!["state"]!.GetValue<string>()));
 
+        // An update with a video: the film is uploaded over the REST route, as a file too large for a tool call is, and
+        // the preview plays the uploaded file with its title under it.
+        using var rest = new HttpClient { BaseAddress = new Uri(fixture.BaseUrl) };
+        rest.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", EditorFixture.AuthoringToken);
+        using var film = new ByteArrayContent(new byte[80_000]);
+        film.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
+        film.Headers.Add("X-Filename", "film.mp4");
+        using var stored = await rest.PostAsync("/api/authoring/assets", film);
+        var filmId = JsonNode.Parse(await stored.Content.ReadAsStringAsync())!["assetId"]!.GetValue<string>();
+        var filmText = $"Zero {Guid.NewGuid():N}"[..20];
+        var withFilm = await mcp.Call("schedule_linkedin_update", new JsonObject
+        {
+            ["siteId"] = siteId, ["sender"] = "jimmy", ["text"] = filmText, ["images"] = new JsonArray(),
+            ["video"] = new JsonObject { ["assetId"] = filmId, ["title"] = "The film" },
+            ["publishAt"] = DateTimeOffset.UtcNow.AddDays(5).ToOffset(TimeSpan.FromHours(1)).ToString("yyyy-MM-ddTHH:mm:sszzz"),
+        });
+        Assert.True(withFilm["ok"]!.GetValue<bool>(), withFilm.ToJsonString());
+        var player = page.Locator("[data-testid='linkedin-update']", new() { HasText = filmText }).Locator("[data-testid='linkedin-update-video']");
+        await Expect(player).ToBeVisibleAsync();
+        await Expect(player).ToHaveAttributeAsync("aria-label", "The film");
+        using var played = await rest.GetAsync(await player.GetAttributeAsync("src"));
+        Assert.Equal(("video/mp4", 80_000L), (played.Content.Headers.ContentType!.MediaType, played.Content.Headers.ContentLength));
+
+        // A repost: the member's own text, and under it the page's post as LinkedIn shows a reposted one.
+        var ownWords = $"Our AI asks first {Guid.NewGuid():N}"[..28];
+        var repost = await mcp.Call("schedule_linkedin_update", new JsonObject
+        {
+            ["siteId"] = siteId, ["sender"] = "jimmy", ["text"] = ownWords, ["images"] = new JsonArray(),
+            ["repostOf"] = withComment["updateId"]!.GetValue<string>(),
+            ["publishAt"] = DateTimeOffset.UtcNow.AddDays(4).AddMinutes(15).ToOffset(TimeSpan.FromHours(1)).ToString("yyyy-MM-ddTHH:mm:sszzz"),
+        });
+        Assert.True(repost["ok"]!.GetValue<bool>(), repost.ToJsonString());
+        var reposted = page.Locator("[data-testid='linkedin-update']", new() { HasText = ownWords }).Locator("[data-testid='linkedin-update-reposted']");
+        await Expect(reposted).ToContainTextAsync("Canine Development");
+        await Expect(reposted).ToContainTextAsync(pageText);
+        await Expect(reposted.GetByRole(AriaRole.Img, new() { Name = "The Assure board" })).ToBeVisibleAsync();
+        await Shot(page, "linkedin-update-repost.png", "main");
+
         await page.GotoAsync("/");
         await page.WaitForInteractive();
         await Expect(page.Locator("[data-testid='site-linkedin']").First).ToBeVisibleAsync();

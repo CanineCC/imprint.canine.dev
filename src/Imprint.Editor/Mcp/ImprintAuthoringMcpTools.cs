@@ -1151,7 +1151,7 @@ public sealed class ImprintAuthoringMcpTools
     }
 
     [McpServerTool(Name = "schedule_linkedin_update")]
-    [Description("Plan a LinkedIn post of its own (not an article's announcement) to go out at a date and time, as one of the site's LinkedIn senders (see get_site and set_site_linkedin_senders). A member sender, urn:li:person:{id}, posts under that person's name once they have connected LinkedIn in the editor's site settings; a page sender, urn:li:organization:{id}, posts as the page once a page admin has connected the page there. Text at most 3,000 characters (hashtags written as #word stay hashtags); 0 to 9 images, each a media asset id (upload_asset first) with alt text; optionally a first comment (plain text, at most 1,250 characters, usually the link), posted under the post as the same sender right after it goes out. The scheduler sends it once at its time; one more than two hours late is held back as missed. A comment that fails never undoes or repeats the post. Returns the update id.")]
+    [Description("Plan a LinkedIn post of its own (not an article's announcement) to go out at a date and time, as one of the site's LinkedIn senders (see get_site and set_site_linkedin_senders). A member sender, urn:li:person:{id}, posts under that person's name once they have connected LinkedIn in the editor's site settings; a page sender, urn:li:organization:{id}, posts as the page once a page admin has connected the page there. Text at most 3,000 characters (hashtags written as #word stay hashtags); 0 to 9 images, each a media asset id (upload_asset first) with alt text, or one video (an MP4 in the media library, with a title) instead of images, or a repost of another update (repostOf) instead of either; optionally a first comment (plain text, at most 1,250 characters, usually the link), posted under the post as the same sender right after it goes out. The scheduler sends it once at its time; one more than two hours late is held back as missed. A comment that fails never undoes or repeats the post. Returns the update id.")]
     public static async Task<object> ScheduleLinkedInUpdate(
         [Description("The site id.")] string siteId,
         [Description("The sender's key, e.g. 'jimmy' or 'canine'.")] string sender,
@@ -1160,18 +1160,22 @@ public sealed class ImprintAuthoringMcpTools
         [Description("When it goes out, ISO 8601 with offset, e.g. 2026-11-03T08:15:00+01:00.")] string publishAt,
         ICommandDispatcher dispatcher, IConfiguration config,
         [Description("Optional: the first comment, plain text (at most 1,250 characters), posted under the post as the same sender right after it goes out. Leave it out for none.")] string? firstComment = null,
+        [Description("Optional: a video instead of images: an object with assetId (an MP4 in the media library, 75 KB to 500 MB; upload it with POST /api/authoring/assets) and title.")] LinkedInUpdateVideoRequest? video = null,
+        [Description("Optional: the id of the update this one reposts (see list_linkedin_updates; it may be another site's, e.g. the page's post reposted by a person). The text stands above the reposted post, which brings its own picture, so a repost has no images or video. It goes out once the original is on LinkedIn, and not before its own time.")] string? repostOf = null,
         CancellationToken ct = default)
     {
         if (!TrySiteId(siteId, out var sid)) return Fail("invalid siteId");
         if (!DateTimeOffset.TryParse(publishAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at)) return Fail("publishAt is not an ISO 8601 time with offset");
         if (UpdateImages(images) is not { } pictures) return Fail("every image needs an assetId (a GUID)");
+        if (!TryUpdateVideo(video, out var film)) return Fail("the video needs an assetId (a GUID)");
+        if (!TryRepostOf(repostOf, out var original)) return Fail("repostOf is not an update id (list_linkedin_updates gives them)");
         var id = Imprint.Authoring.Domain.LinkedInUpdateId.New();
-        return await Dispatch(dispatcher, config, new Imprint.Authoring.Features.LinkedInUpdates.ScheduleLinkedInUpdate(id, sid, sender, text, pictures, at, firstComment), ct,
-            () => new { ok = true, updateId = id.Compact, publishAt = at, images = pictures.Count, firstComment = !string.IsNullOrWhiteSpace(firstComment) });
+        return await Dispatch(dispatcher, config, new Imprint.Authoring.Features.LinkedInUpdates.ScheduleLinkedInUpdate(id, sid, sender, text, pictures, at, firstComment, film, original), ct,
+            () => new { ok = true, updateId = id.Compact, publishAt = at, images = pictures.Count, video = film is null ? (bool?)null : true, repostOf = original?.Compact, firstComment = !string.IsNullOrWhiteSpace(firstComment) });
     }
 
     [McpServerTool(Name = "edit_linkedin_update")]
-    [Description("Change a LinkedIn update that has not gone out (or was missed, or refused for good): the sender, text, images, time and first comment, all restated (leave firstComment out to have none). It is scheduled again for the given time.")]
+    [Description("Change a LinkedIn update that has not gone out (or was missed, or refused for good): the sender, text, images or video, what it reposts, time and first comment, all restated (leave firstComment, video or repostOf out to have none). It is scheduled again for the given time.")]
     public static async Task<object> EditLinkedInUpdate(
         [Description("The update id.")] string updateId,
         [Description("The sender's key.")] string sender,
@@ -1180,13 +1184,17 @@ public sealed class ImprintAuthoringMcpTools
         [Description("When it goes out, ISO 8601 with offset.")] string publishAt,
         ICommandDispatcher dispatcher, IConfiguration config,
         [Description("Optional: the first comment, restated like the rest (plain text, at most 1,250 characters). Leave it out for none: an update that had one then has none.")] string? firstComment = null,
+        [Description("Optional: a video instead of images: an object with assetId (an MP4 in the media library, 75 KB to 500 MB; upload it with POST /api/authoring/assets) and title. Restated like the rest: leave it out for none.")] LinkedInUpdateVideoRequest? video = null,
+        [Description("Optional: the id of the update this one reposts, restated like the rest. Leave it out for a post of its own.")] string? repostOf = null,
         CancellationToken ct = default)
     {
         if (!TryUpdateId(updateId, out var id)) return Fail("invalid updateId");
         if (!DateTimeOffset.TryParse(publishAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at)) return Fail("publishAt is not an ISO 8601 time with offset");
         if (UpdateImages(images) is not { } pictures) return Fail("every image needs an assetId (a GUID)");
-        return await Dispatch(dispatcher, config, new Imprint.Authoring.Features.LinkedInUpdates.EditLinkedInUpdate(id, sender, text, pictures, at, firstComment), ct,
-            () => new { ok = true, updateId = id.Compact, publishAt = at, firstComment = !string.IsNullOrWhiteSpace(firstComment) });
+        if (!TryUpdateVideo(video, out var film)) return Fail("the video needs an assetId (a GUID)");
+        if (!TryRepostOf(repostOf, out var original)) return Fail("repostOf is not an update id (list_linkedin_updates gives them)");
+        return await Dispatch(dispatcher, config, new Imprint.Authoring.Features.LinkedInUpdates.EditLinkedInUpdate(id, sender, text, pictures, at, firstComment, film, original), ct,
+            () => new { ok = true, updateId = id.Compact, publishAt = at, video = film is null ? (bool?)null : true, repostOf = original?.Compact, firstComment = !string.IsNullOrWhiteSpace(firstComment) });
     }
 
     [McpServerTool(Name = "cancel_linkedin_update")]
@@ -1213,7 +1221,7 @@ public sealed class ImprintAuthoringMcpTools
     }
 
     [McpServerTool(Name = "list_linkedin_updates")]
-    [Description("A site's LinkedIn updates, soonest first: id, sender, publish time, state (Scheduled, Attempting, Posted, Failed, Unknown, Missed, Cancelled), the post's URN once posted, the reason when it failed or was missed, the image count and the first line of the text; and, when it has one, the first comment: its text, its state (Waiting for the post, Attempting, Posted, Failed, Unknown, Missed), its URN once posted and the reason when it failed or was missed.")]
+    [Description("A site's LinkedIn updates, soonest first: id, sender, publish time, state (Scheduled, Attempting, Posted, Failed, Unknown, Missed, Cancelled), the post's URN once posted, the reason when it failed or was missed, the image count, the title of its video when it has one, the id of the update it reposts when it is a repost, and the first line of the text; and, when it has one, the first comment: its text, its state (Waiting for the post, Attempting, Posted, Failed, Unknown, Missed), its URN once posted and the reason when it failed or was missed.")]
     public static object ListLinkedInUpdates(
         [Description("The site id.")] string siteId,
         SiteOverview sites, Imprint.Authoring.Projections.LinkedInUpdateList updates)
@@ -1226,7 +1234,7 @@ public sealed class ImprintAuthoringMcpTools
             updates = updates.ForSite(sid).Select(u => new
             {
                 updateId = u.Id.Compact, u.Sender, u.PublishAt, state = u.State.ToString(), u.Urn, u.Reason,
-                images = u.Images.Count, firstLine = u.Text.Split('\n')[0],
+                images = u.Images.Count, video = u.Video?.Title, repostOf = u.RepostOf?.Compact, firstLine = u.Text.Split('\n')[0],
                 firstComment = u.FirstComment is null ? null : new
                 {
                     text = u.FirstComment, state = u.CommentState?.ToString(), urn = u.CommentUrn, reason = u.CommentReason,
@@ -1883,6 +1891,20 @@ public sealed class ImprintAuthoringMcpTools
         return list;
     }
 
+    /// <summary>True with null when the caller gave no video; false when what they gave names no asset.</summary>
+    private static bool TryUpdateVideo(LinkedInUpdateVideoRequest? given, out Imprint.Authoring.Domain.LinkedIn.LinkedInUpdateVideo? video)
+    {
+        video = Guid.TryParse(given?.AssetId, out var guid) ? new(AssetId.From(guid), given.Title ?? "") : null;
+        return given is null || video is not null;
+    }
+
+    /// <summary>True with null when the caller gave none (or blank); false when what they gave is no update id.</summary>
+    private static bool TryRepostOf(string? given, out Imprint.Authoring.Domain.LinkedInUpdateId? original)
+    {
+        original = TryUpdateId(given ?? "", out var id) ? id : null;
+        return string.IsNullOrWhiteSpace(given) || original is not null;
+    }
+
     private static bool TrySiteId(string? s, out SiteId id)
     {
         if (Guid.TryParseExact(s, "N", out var g) || Guid.TryParse(s, out g)) { id = SiteId.From(g); return true; }
@@ -1948,3 +1970,6 @@ public sealed class ImprintAuthoringMcpTools
 
 /// <summary>One image on a LinkedIn update, as an MCP caller gives it.</summary>
 public sealed record LinkedInUpdateImageRequest(string? AssetId, string? Alt);
+
+/// <summary>The video on an update, as an MCP caller names it.</summary>
+public sealed record LinkedInUpdateVideoRequest(string? AssetId, string? Title);

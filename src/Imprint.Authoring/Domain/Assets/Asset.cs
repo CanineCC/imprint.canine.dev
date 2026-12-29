@@ -11,8 +11,8 @@ namespace Imprint.Authoring.Domain.Assets;
 /// </summary>
 public sealed class Asset : AggregateRoot
 {
-    // Generous for video, small enough that a runaway upload cannot fill the disk.
-    private const long MaxUploadBytes = 500L * 1024 * 1024;
+    /// <summary>Generous for video, small enough that a runaway upload cannot fill the disk.</summary>
+    public const long MaxUploadBytes = 500L * 1024 * 1024;
     private const int MaxNameLength = 200;
     private const int MaxAltLength = 500;
 

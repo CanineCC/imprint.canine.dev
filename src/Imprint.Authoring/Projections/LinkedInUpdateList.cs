@@ -12,7 +12,8 @@ public sealed record LinkedInUpdateRow(
     DateTimeOffset PublishAt, LinkedInUpdateState State,
     string? Urn = null, string? Reason = null, bool Retryable = false, DateTimeOffset? RetryAfter = null,
     DateTimeOffset? PostedAt = null, string? FirstComment = null, LinkedInUpdateCommentState? CommentState = null,
-    string? CommentUrn = null, string? CommentReason = null, bool CommentRetryable = false, DateTimeOffset? CommentRetryAfter = null)
+    string? CommentUrn = null, string? CommentReason = null, bool CommentRetryable = false, DateTimeOffset? CommentRetryAfter = null,
+    LinkedInUpdateVideo? Video = null, LinkedInUpdateId? RepostOf = null)
 {
     /// <summary>The same rule as <see cref="LinkedInUpdate.MaySendAt"/>.</summary>
     public bool MaySendAt(DateTimeOffset now) => State switch
@@ -73,10 +74,10 @@ public sealed class LinkedInUpdateList : ReadModel
         LinkedInUpdateRow? next = @event.Event switch
         {
             LinkedInUpdateScheduled e => WithComment(
-                new LinkedInUpdateRow(e.Id, e.SiteId, e.Sender, e.Text, e.Images, e.PublishAt, LinkedInUpdateState.Scheduled), e.FirstComment),
+                new LinkedInUpdateRow(e.Id, e.SiteId, e.Sender, e.Text, e.Images, e.PublishAt, LinkedInUpdateState.Scheduled, Video: e.Video, RepostOf: e.RepostOf), e.FirstComment),
             LinkedInUpdateEdited e when row is not null => WithComment(row with
             {
-                Sender = e.Sender, Text = e.Text, Images = e.Images, PublishAt = e.PublishAt,
+                Sender = e.Sender, Text = e.Text, Images = e.Images, Video = e.Video, RepostOf = e.RepostOf, PublishAt = e.PublishAt,
                 State = LinkedInUpdateState.Scheduled, Reason = null, Retryable = false, RetryAfter = null,
             }, e.FirstComment),
             LinkedInUpdateCancelled when row is not null => row with { State = LinkedInUpdateState.Cancelled },

@@ -1,6 +1,7 @@
 @* An update as it will look in the LinkedIn feed: the sender, the text cut where the feed cuts it with "…more" to
    open the rest, and the images laid out as the feed lays them out (one wide; two side by side; three or more as one
-   wide over a row). An image that is no longer in the library is said out loud: the update would fail to send. A
+   wide over a row), or its video with the title, or the post it reposts in a frame under the text. A file that is no longer in the library is said out loud: the update
+   would fail to send. A
    first comment shows under the post, as the sender's comment, the way LinkedIn shows it. *@
 @using System.Text.RegularExpressions
 @using Imprint.Authoring.Domain.Assets
@@ -49,6 +50,25 @@
             }
         </div>
     }
+    @if (Video is { } video)
+    {
+        if (Library.Get(video.AssetId) is { } film)
+        {
+            <video class="li-video" data-testid="linkedin-update-video" controls preload="metadata"
+                   aria-label="@video.Title" src="@($"/media/{film.OriginalStorageKey}")"></video>
+            <p class="li-video-title">@video.Title</p>
+        }
+        else
+        {
+            <p class="li-image-missing" data-testid="linkedin-update-video-missing">
+                Video @video.AssetId.Compact is not in the media library: this update cannot be sent with it.
+            </p>
+        }
+    }
+    @if (Reposted is not null)
+    {
+        <div class="li-reposted" data-testid="linkedin-update-reposted" aria-label="The post it reposts">@Reposted</div>
+    }
     @if (FirstComment is { Length: > 0 } comment)
     {
         <div class="li-preview-comment" data-testid="linkedin-update-comment" aria-label="First comment">
@@ -68,6 +88,12 @@
     [Parameter, EditorRequired] public IReadOnlyList<LinkedInUpdateImage> Images { get; set; } = [];
     [Parameter, EditorRequired] public DateTimeOffset PublishAt { get; set; }
     [Parameter, EditorRequired] public AssetLibrary Library { get; set; } = null!;
+
+    /// <summary>The video the update carries instead of images; null for none.</summary>
+    [Parameter] public LinkedInUpdateVideo? Video { get; set; }
+
+    /// <summary>The post it reposts, as its own preview; null for a post of its own.</summary>
+    [Parameter] public RenderFragment? Reposted { get; set; }
 
     /// <summary>The first comment, posted under the update as the same sender; null for none.</summary>
     [Parameter] public string? FirstComment { get; set; }

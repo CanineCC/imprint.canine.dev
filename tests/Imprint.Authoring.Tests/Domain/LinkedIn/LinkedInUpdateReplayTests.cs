@@ -59,6 +59,8 @@ public sealed class LinkedInUpdateReplayTests
             Id, Site, "jimmy", "En kontrol, som folk lærer at slå fra, beskytter ingen.", [new LinkedInUpdateImage(Image, "Et diagram")],
             PublishAt, At), scheduled);
         Assert.Null(scheduled.FirstComment);
+        Assert.Null(scheduled.Video);
+        Assert.Null(scheduled.RepostOf);
     }
 
     [Fact]
@@ -70,6 +72,8 @@ public sealed class LinkedInUpdateReplayTests
             "jimmy", "En kontrol, som folk lærer at slå fra, beskytter ingen.", [new LinkedInUpdateImage(Image, "Et diagram")],
             PublishAt, new DateTimeOffset(2026, 11, 5, 10, 0, 0, TimeSpan.Zero)), edited);
         Assert.Null(edited.FirstComment);
+        Assert.Null(edited.Video);
+        Assert.Null(edited.RepostOf);
     }
 
     [Fact]
@@ -85,6 +89,8 @@ public sealed class LinkedInUpdateReplayTests
         Assert.False(update.MaySendAt(PublishAt.AddDays(1)));
 
         // No first comment: nothing more is ever sent for it.
+        Assert.Null(update.Video);
+        Assert.Null(update.RepostOf);
         Assert.Null(update.FirstComment);
         Assert.Null(update.CommentState);
         Assert.False(update.MayCommentAt(PublishAt.AddMinutes(1)));
@@ -106,6 +112,8 @@ public sealed class LinkedInUpdateReplayTests
             (row.SiteId, row.Sender, row.State, row.Urn, row.PublishAt, row.Images.Count, row.Reason));
         Assert.Equal("En kontrol, som folk lærer at slå fra, beskytter ingen.", row.Text);
         Assert.False(row.MaySendAt(PublishAt.AddDays(1)));
+        Assert.Null(row.Video);
+        Assert.Null(row.RepostOf);
         Assert.Null(row.FirstComment);
         Assert.Null(row.CommentState);
         Assert.False(row.MayCommentAt(PublishAt.AddMinutes(1)));

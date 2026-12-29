@@ -262,6 +262,7 @@ var media = app.MapGet("/media/{**storageKey}", (string storageKey, HttpContext 
         {
             ".webp" => "image/webp",
             ".webm" => "video/webm",
+            ".mp4" => "video/mp4",
             ".png" => "image/png",
             ".jpg" or ".jpeg" => "image/jpeg",
             ".gif" => "image/gif",

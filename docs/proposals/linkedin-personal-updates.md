@@ -69,6 +69,29 @@ own posts, and the owner's posts must not change at all.
    reads back the LinkedIn senders, which `set_site_linkedin_senders` replaces whole, with whether an update as
    each would be sent now. **Editor:** the LinkedIn page shows the comment under the preview and where it stands.
 
+## Added 2026-12-29: a video, and a repost
+
+Owner request: the week before a launch is told on the company page, one post a day, some with a film, and the owner's
+profile reposts each of them with a text of its own, without anyone being awake for it.
+
+1. **A video instead of images.** An update carries 0 to 9 images, or one MP4 from the media library with a title
+   (LinkedIn takes one kind of media on a post). The film is uploaded over REST (`POST /api/authoring/assets`, up to
+   500 MB), and what LinkedIn would refuse (not an MP4, under 75 KB, over 500 MB) is said when the update is planned.
+   At its time the uploaded file, not the WebM made from it, goes up through the Videos API: initialize, the parts
+   LinkedIn asks for, finalize, wait until LinkedIn has it ready, then the post. Until the post is made nothing is on
+   LinkedIn, so every failure before it is a refusal that says so.
+2. **A repost.** An update may name another update as the one it reposts (`RepostOf`), of any site: the page's posts
+   and the owner's are planned on two. It has a text and no media of its own, since LinkedIn shows the reposted post
+   under it, and goes out as a post with `reshareContext.parent` (Posts API; `w_member_social` is enough). It waits
+   until the original is on LinkedIn, is missed like any update that is two hours late, and is never sent as a post
+   without what it reposts. Planning one of an update that is unknown, cancelled or goes out later is refused.
+3. **Why not a comment by the member on the page's post:** LinkedIn's Comments API names `w_member_social_feed` for
+   it, which the member app does not ask for.
+4. Both ride on `linkedin-update.scheduled` and `.edited` as optional last fields, so every update stored before reads
+   with none, and an update without them goes out byte for byte as before (`LinkedInUpdateMemberRequestTests`).
+5. **MCP:** `video` and `repostOf` on `schedule_linkedin_update` and `edit_linkedin_update`, both shown by
+   `list_linkedin_updates`. **Editor:** the LinkedIn page plays the video, and shows the reposted post under the text.
+
 ## Not added
 
 A calendar of best times, slot rules or a mix per product (they live with the author: `STRATEGI.md` and the

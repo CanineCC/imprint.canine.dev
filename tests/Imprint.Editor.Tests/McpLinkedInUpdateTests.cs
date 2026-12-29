@@ -114,6 +114,88 @@ public sealed class McpLinkedInUpdateTests
     }
 
     [Fact]
+    public async Task Schedule_and_edit_carry_a_video_and_leave_it_out_when_none_is_given()
+    {
+        var dispatcher = new FakeDispatcher();
+        var film = AssetId.New();
+        var video = new LinkedInUpdateVideoRequest(film.Compact, "The film");
+
+        var with = Json(await ImprintAuthoringMcpTools.ScheduleLinkedInUpdate(
+            SiteId.New().Compact, "jimmy", "Zero.", null, "2027-02-04T07:45:00+01:00", dispatcher, Config, video: video));
+        await ImprintAuthoringMcpTools.EditLinkedInUpdate(
+            LinkedInUpdateId.New().Compact, "jimmy", "Zero.", null, "2027-02-04T07:45:00+01:00", dispatcher, Config, video: video);
+        var without = Json(await ImprintAuthoringMcpTools.ScheduleLinkedInUpdate(
+            SiteId.New().Compact, "jimmy", "Hej.", [], "2027-02-05T07:45:00+01:00", dispatcher, Config));
+
+        Assert.True(with.GetProperty("video").GetBoolean());
+        Assert.False(without.TryGetProperty("video", out _));
+        Assert.Equal(new LinkedInUpdateVideo(film, "The film"), Assert.IsType<ScheduleLinkedInUpdate>(dispatcher.Dispatched[0]).Video);
+        Assert.Equal(new LinkedInUpdateVideo(film, "The film"), Assert.IsType<EditLinkedInUpdate>(dispatcher.Dispatched[1]).Video);
+        Assert.Null(Assert.IsType<ScheduleLinkedInUpdate>(dispatcher.Dispatched[2]).Video);
+    }
+
+    [Fact]
+    public async Task A_video_that_names_no_asset_is_refused_before_anything_is_planned()
+    {
+        var dispatcher = new FakeDispatcher();
+
+        var answer = Json(await ImprintAuthoringMcpTools.ScheduleLinkedInUpdate(
+            SiteId.New().Compact, "jimmy", "Zero.", null, "2027-02-04T07:45:00+01:00", dispatcher, Config, video: new LinkedInUpdateVideoRequest("film.mp4", "The film")));
+
+        Assert.False(answer.GetProperty("ok").GetBoolean());
+        Assert.Contains("video", answer.GetRawText());
+        Assert.Empty(dispatcher.Dispatched);
+    }
+
+    [Fact]
+    public async Task Schedule_and_edit_carry_the_update_they_repost_and_a_wrong_id_is_refused()
+    {
+        var dispatcher = new FakeDispatcher();
+        var original = LinkedInUpdateId.New();
+
+        await ImprintAuthoringMcpTools.ScheduleLinkedInUpdate(
+            SiteId.New().Compact, "jimmy", "Syv.", null, "2027-01-28T07:45:00+01:00", dispatcher, Config, repostOf: original.Compact);
+        await ImprintAuthoringMcpTools.EditLinkedInUpdate(
+            LinkedInUpdateId.New().Compact, "jimmy", "Syv.", null, "2027-01-28T07:45:00+01:00", dispatcher, Config, repostOf: original.Compact);
+        await ImprintAuthoringMcpTools.ScheduleLinkedInUpdate(
+            SiteId.New().Compact, "jimmy", "Hej.", null, "2027-01-28T07:45:00+01:00", dispatcher, Config);
+        var wrong = Json(await ImprintAuthoringMcpTools.ScheduleLinkedInUpdate(
+            SiteId.New().Compact, "jimmy", "Syv.", null, "2027-01-28T07:45:00+01:00", dispatcher, Config, repostOf: "urn:li:share:1"));
+
+        Assert.Equal(original, Assert.IsType<ScheduleLinkedInUpdate>(dispatcher.Dispatched[0]).RepostOf);
+        Assert.Equal(original, Assert.IsType<EditLinkedInUpdate>(dispatcher.Dispatched[1]).RepostOf);
+        Assert.Null(Assert.IsType<ScheduleLinkedInUpdate>(dispatcher.Dispatched[2]).RepostOf);
+        Assert.False(wrong.GetProperty("ok").GetBoolean());
+        Assert.Contains("repostOf", wrong.GetRawText());
+        Assert.Equal(3, dispatcher.Dispatched.Count);
+    }
+
+    [Fact]
+    public void List_shows_which_update_an_update_reposts()
+    {
+        var (sites, site) = ASite();
+        var id = LinkedInUpdateId.New();
+        var original = LinkedInUpdateId.New();
+        var updates = Updates((id, [new LinkedInUpdateScheduled(id, site, "jimmy", "Syv.", [], At, At, RepostOf: original)]));
+
+        var listed = Json(ImprintAuthoringMcpTools.ListLinkedInUpdates(site.Compact, sites, updates)).GetProperty("updates");
+
+        Assert.Equal(original.Compact, listed[0].GetProperty("repostOf").GetString());
+    }
+
+    [Fact]
+    public void List_shows_the_title_of_an_updates_video()
+    {
+        var (sites, site) = ASite();
+        var id = LinkedInUpdateId.New();
+        var updates = Updates((id, [new LinkedInUpdateScheduled(id, site, "jimmy", "Zero.", [], At, At, Video: new LinkedInUpdateVideo(AssetId.New(), "The film"))]));
+
+        var listed = Json(ImprintAuthoringMcpTools.ListLinkedInUpdates(site.Compact, sites, updates)).GetProperty("updates");
+
+        Assert.Equal("The film", listed[0].GetProperty("video").GetString());
+    }
+
+    [Fact]
     public void List_shows_a_first_comment_and_its_state_and_an_update_without_one_reads_as_before()
     {
         var (sites, site) = ASite();

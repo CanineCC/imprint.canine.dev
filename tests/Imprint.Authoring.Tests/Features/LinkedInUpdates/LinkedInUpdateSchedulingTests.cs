@@ -39,9 +39,18 @@ public sealed class LinkedInUpdateSchedulingTests
 
         public bool IsConfiguredFor(string authorUrn) => Connected.Contains(authorUrn);
 
+        public byte[]? Film { get; private set; }
+
         public Task<LinkedInSendResult> PostUpdateAsync(LinkedInUpdateRequest request, CancellationToken ct)
         {
             Sent.Add(request);
+            if (request.Video is { } video)
+            {
+                // Read here: the poster owns the stream, and closes it once the update is sent.
+                Film = new byte[video.Content.Length];
+                video.Content.ReadExactly(Film);
+            }
+
             return Task.FromResult(Answers.Count > 0
                 ? Answers.Dequeue()
                 : new LinkedInSendResult(LinkedInSendStatus.Posted, Urn: $"urn:li:share:{Sent.Count}"));
@@ -496,5 +505,215 @@ public sealed class LinkedInUpdateSchedulingTests
 
         Assert.Single(linkedIn.Sent);
         Assert.Equal("urn:li:share:42", Assert.Single(linkedIn.Comments).PostUrn);
+    }
+
+    private static async Task<AssetId> AFile(AuthoringTestHost host, string name, string contentType, int size)
+    {
+        var id = AssetId.New();
+        var bytes = new byte[size];
+        bytes[^1] = 7;
+        await host.Ok(new UploadAsset(id, name, contentType, size, new MemoryStream(bytes)));
+        return id;
+    }
+
+    private static Task<Result> ScheduleFilm(AuthoringTestHost host, LinkedInUpdateId id, SiteId site, AssetId film, DateTimeOffset at) =>
+        host.Dispatcher.Dispatch(new ScheduleLinkedInUpdate(id, site, "jimmy", "Zero.", [], at, Video: new LinkedInUpdateVideo(film, "The film")));
+
+    [Fact]
+    public async Task A_due_update_with_a_video_hands_over_the_uploaded_file_and_its_title()
+    {
+        await using var host = NewHost();
+        var site = await ASite(host);
+        var film = await AFile(host, "film.mp4", "video/mp4", 80_000);
+        var at = DateTimeOffset.UtcNow.AddMinutes(5);
+        var id = LinkedInUpdateId.New();
+        Assert.True((await ScheduleFilm(host, id, site, film, at)).Succeeded);
+        var linkedIn = new FakeLinkedIn();
+
+        await Poster(host, linkedIn, new FixedClock(at)).PostDueAsync(CancellationToken.None);
+
+        var sent = Assert.Single(linkedIn.Sent);
+        Assert.Equal(("The film", 0), (sent.Video!.Title, sent.Images.Count));
+        Assert.Equal((80_000, 7), (linkedIn.Film!.Length, linkedIn.Film[^1]));
+        await host.CatchUp();
+        Assert.Equal(LinkedInUpdateState.Posted, host.Get<LinkedInUpdateList>().Get(id)!.State);
+    }
+
+    [Theory]
+    [InlineData("film.webm", "video/webm", 80_000, "MP4")]
+    [InlineData("chart.png", "image/png", 80_000, "MP4")]
+    [InlineData("blip.mp4", "video/mp4", 74_999, "75 KB")]
+    public async Task A_file_linkedin_would_not_take_as_a_video_is_refused_when_it_is_planned(string name, string type, int size, string says)
+    {
+        await using var host = NewHost();
+        var site = await ASite(host);
+        var file = await AFile(host, name, type, size);
+
+        var planned = await ScheduleFilm(host, LinkedInUpdateId.New(), site, file, DateTimeOffset.UtcNow.AddDays(1));
+
+        Assert.False(planned.Succeeded);
+        Assert.Contains(says, string.Join(" ", planned.Errors));
+    }
+
+    [Fact]
+    public async Task A_video_that_is_not_in_the_library_is_refused_when_it_is_planned_and_when_it_is_edited()
+    {
+        await using var host = NewHost();
+        var site = await ASite(host);
+        var at = DateTimeOffset.UtcNow.AddDays(1);
+        var gone = AssetId.New();
+
+        Assert.Contains("not in the media library", string.Join(" ", (await ScheduleFilm(host, LinkedInUpdateId.New(), site, gone, at)).Errors));
+
+        var id = await AnUpdate(host, site, at);
+        var edited = await host.Dispatcher.Dispatch(new EditLinkedInUpdate(id, "jimmy", "Zero.", [], at, Video: new LinkedInUpdateVideo(gone, "The film")));
+        Assert.Contains("not in the media library", string.Join(" ", edited.Errors));
+    }
+
+    [Fact]
+    public async Task An_edit_puts_a_video_on_an_update_that_had_none()
+    {
+        await using var host = NewHost();
+        var site = await ASite(host);
+        var at = DateTimeOffset.UtcNow.AddDays(1);
+        var film = await AFile(host, "film.mp4", "video/mp4", 80_000);
+        var id = await AnUpdate(host, site, at);
+
+        await host.Ok(new EditLinkedInUpdate(id, "jimmy", "Zero.", [], at, Video: new LinkedInUpdateVideo(film, "The film")));
+
+        await host.CatchUp();
+        Assert.Equal(new LinkedInUpdateVideo(film, "The film"), host.Get<LinkedInUpdateList>().Get(id)!.Video);
+    }
+
+    [Fact]
+    public async Task A_video_deleted_after_the_plan_was_made_is_missed_and_nothing_is_sent()
+    {
+        await using var host = NewHost();
+        var site = await ASite(host);
+        var film = await AFile(host, "film.mp4", "video/mp4", 80_000);
+        var at = DateTimeOffset.UtcNow.AddMinutes(5);
+        var id = LinkedInUpdateId.New();
+        Assert.True((await ScheduleFilm(host, id, site, film, at)).Succeeded);
+        await host.Ok(new Imprint.Authoring.Features.Assets.DeleteAsset.DeleteAsset(film));
+        var linkedIn = new FakeLinkedIn();
+
+        await Poster(host, linkedIn, new FixedClock(at)).PostDueAsync(CancellationToken.None);
+
+        Assert.Empty(linkedIn.Sent);
+        await host.CatchUp();
+        var row = host.Get<LinkedInUpdateList>().Get(id)!;
+        Assert.Equal(LinkedInUpdateState.Missed, row.State);
+        Assert.Contains("video", row.Reason);
+    }
+
+    // ---- Reposts ------------------------------------------------------------------------------------------------
+
+    private static Task<Result> ScheduleRepost(
+        AuthoringTestHost host, LinkedInUpdateId id, SiteId site, LinkedInUpdateId original, DateTimeOffset at) =>
+        host.Dispatcher.Dispatch(new ScheduleLinkedInUpdate(id, site, "jimmy", "Our AI asks first.", [], at, RepostOf: original));
+
+    private static async Task<(LinkedInUpdateId Original, LinkedInUpdateId Repost)> APagePostAndItsRepost(AuthoringTestHost host, DateTimeOffset at)
+    {
+        // The page and the person are senders of two sites, as they are in production.
+        var original = await AnUpdateAs(host, await ASiteWithAPage(host), "canine", at, comment: null);
+        var repost = LinkedInUpdateId.New();
+        Assert.True((await ScheduleRepost(host, repost, await ASite(host), original, at.AddMinutes(15))).Succeeded);
+        await host.CatchUp();
+        return (original, repost);
+    }
+
+    [Fact]
+    public async Task A_due_repost_goes_out_as_its_sender_on_the_post_the_original_became()
+    {
+        await using var host = NewHost();
+        var at = DateTimeOffset.UtcNow.AddMinutes(5);
+        var (_, repost) = await APagePostAndItsRepost(host, at);
+        var linkedIn = WithPage();
+
+        await Poster(host, linkedIn, new FixedClock(at.AddMinutes(1))).PostDueAsync(CancellationToken.None);
+        await Poster(host, linkedIn, new FixedClock(at.AddMinutes(16))).PostDueAsync(CancellationToken.None);
+        await Poster(host, linkedIn, new FixedClock(at.AddMinutes(17))).PostDueAsync(CancellationToken.None);
+
+        Assert.Equal(
+            [(Page, "Your AI says it's fixed.", null), (Person, "Our AI asks first.", "urn:li:share:1")],
+            linkedIn.Sent.Select(s => (s.AuthorUrn, s.Commentary, s.RepostOf)));
+        await host.CatchUp();
+        Assert.Equal((LinkedInUpdateState.Posted, "urn:li:share:2"),
+            (host.Get<LinkedInUpdateList>().Get(repost)!.State, host.Get<LinkedInUpdateList>().Get(repost)!.Urn));
+    }
+
+    [Fact]
+    public async Task A_repost_waits_for_its_original_and_is_never_sent_as_a_post_without_it()
+    {
+        await using var host = NewHost();
+        var at = DateTimeOffset.UtcNow.AddMinutes(5);
+        var (original, repost) = await APagePostAndItsRepost(host, at);
+        var linkedIn = WithPage();
+        linkedIn.Answers.Enqueue(new LinkedInSendResult(LinkedInSendStatus.Unknown, Reason: "timeout"));
+
+        await Poster(host, linkedIn, new FixedClock(at.AddMinutes(16))).PostDueAsync(CancellationToken.None);
+        await host.CatchUp();
+        Assert.Single(linkedIn.Sent);
+        Assert.Equal(LinkedInUpdateState.Scheduled, host.Get<LinkedInUpdateList>().Get(repost)!.State);
+
+        // A person finds the page's post on LinkedIn: the repost then goes out on it.
+        await host.Ok(new ResolveLinkedInUpdate(original, "urn:li:share:77"));
+        await host.CatchUp();
+        await Poster(host, linkedIn, new FixedClock(at.AddMinutes(30))).PostDueAsync(CancellationToken.None);
+
+        Assert.Equal("urn:li:share:77", linkedIn.Sent[1].RepostOf);
+    }
+
+    [Fact]
+    public async Task A_repost_whose_original_never_went_out_is_missed_and_says_why()
+    {
+        await using var host = NewHost();
+        var at = DateTimeOffset.UtcNow.AddMinutes(5);
+        var (original, repost) = await APagePostAndItsRepost(host, at);
+        await host.Ok(new CancelLinkedInUpdate(original));
+        await host.CatchUp();
+        var linkedIn = WithPage();
+
+        await Poster(host, linkedIn, new FixedClock(at.AddMinutes(16))).PostDueAsync(CancellationToken.None);
+        await Poster(host, linkedIn, new FixedClock(at.AddHours(3))).PostDueAsync(CancellationToken.None);
+
+        Assert.Empty(linkedIn.Sent);
+        await host.CatchUp();
+        var row = host.Get<LinkedInUpdateList>().Get(repost)!;
+        Assert.Equal(LinkedInUpdateState.Missed, row.State);
+        Assert.Contains("reposts is cancelled", row.Reason);
+    }
+
+    [Fact]
+    public async Task A_repost_that_could_not_work_is_refused_when_it_is_planned()
+    {
+        await using var host = NewHost();
+        var at = DateTimeOffset.UtcNow.AddMinutes(30);
+        var site = await ASiteWithAPage(host);
+        var original = await AnUpdateAs(host, site, "canine", at, comment: null);
+
+        var unknown = await ScheduleRepost(host, LinkedInUpdateId.New(), site, LinkedInUpdateId.New(), at.AddMinutes(15));
+        var before = await ScheduleRepost(host, LinkedInUpdateId.New(), site, original, at.AddMinutes(-15));
+        await host.Ok(new CancelLinkedInUpdate(original));
+        await host.CatchUp();
+        var cancelled = await ScheduleRepost(host, LinkedInUpdateId.New(), site, original, at.AddMinutes(15));
+
+        Assert.Contains("no such update", Assert.Single(unknown.Errors));
+        Assert.Contains("before the post it reposts", Assert.Single(before.Errors));
+        Assert.Contains("cancelled", Assert.Single(cancelled.Errors));
+    }
+
+    [Fact]
+    public async Task An_edit_can_make_an_update_a_repost()
+    {
+        await using var host = NewHost();
+        var at = DateTimeOffset.UtcNow.AddMinutes(30);
+        var original = await AnUpdateAs(host, await ASiteWithAPage(host), "canine", at, comment: null);
+        var id = await AnUpdate(host, await ASite(host), at.AddMinutes(15));
+
+        await host.Ok(new EditLinkedInUpdate(id, "jimmy", "Our AI asks first.", [], at.AddMinutes(15), RepostOf: original));
+        await host.CatchUp();
+
+        Assert.Equal(original, host.Get<LinkedInUpdateList>().Get(id)!.RepostOf);
     }
 }

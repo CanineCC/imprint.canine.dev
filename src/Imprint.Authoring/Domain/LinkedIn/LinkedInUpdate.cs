@@ -44,7 +44,7 @@ public enum LinkedInUpdateCommentState
 }
 
 /// <summary>
-/// A LinkedIn post of its own (not an article's announcement): text, images and a time, and optionally a first
+/// A LinkedIn post of its own (not an article's announcement): text, images, a video or another update it reposts, a time, and optionally a first
 /// comment posted under it, as the same sender, once it is out (usually the link). It can change until it is sent,
 /// goes out at most once, and one whose time passed long ago is held back as missed instead of posted late.
 /// </summary>
@@ -61,6 +61,12 @@ public sealed class LinkedInUpdate : AggregateRoot
     public string Sender { get; private set; } = "";
     public string Text { get; private set; } = "";
     public IReadOnlyList<LinkedInUpdateImage> Images { get; private set; } = [];
+
+    /// <summary>The video the update carries instead of images; null for none.</summary>
+    public LinkedInUpdateVideo? Video { get; private set; }
+
+    /// <summary>The update whose post this one reposts, with this one's text above it; null for a post of its own.</summary>
+    public LinkedInUpdateId? RepostOf { get; private set; }
     public DateTimeOffset PublishAt { get; private set; }
     public LinkedInUpdateState State { get; private set; }
     public string? Urn { get; private set; }
@@ -85,11 +91,13 @@ public sealed class LinkedInUpdate : AggregateRoot
 
     public static LinkedInUpdate Schedule(
         LinkedInUpdateId id, SiteId site, string sender, string text, IReadOnlyList<LinkedInUpdateImage> images,
-        DateTimeOffset publishAt, DateTimeOffset now, string? firstComment = null)
+        DateTimeOffset publishAt, DateTimeOffset now, string? firstComment = null, LinkedInUpdateVideo? video = null,
+        LinkedInUpdateId? repostOf = null)
     {
-        var (key, body, pictures) = Checked(sender, text, images, publishAt, now);
+        var (key, body, pictures, film) = Checked(sender, text, images, video, publishAt, now);
+        CheckRepost(id, repostOf, pictures, film);
         var update = new LinkedInUpdate();
-        update.Raise(new LinkedInUpdateScheduled(id, site, key, body, pictures, publishAt, now, CheckedComment(firstComment)));
+        update.Raise(new LinkedInUpdateScheduled(id, site, key, body, pictures, publishAt, now, CheckedComment(firstComment), film, repostOf));
         return update;
     }
 
@@ -98,15 +106,16 @@ public sealed class LinkedInUpdate : AggregateRoot
     /// Scheduled for the new time.</summary>
     public void Edit(
         string sender, string text, IReadOnlyList<LinkedInUpdateImage> images, DateTimeOffset publishAt, DateTimeOffset now,
-        string? firstComment = null)
+        string? firstComment = null, LinkedInUpdateVideo? video = null, LinkedInUpdateId? repostOf = null)
     {
         if (!Changeable)
         {
             throw new DomainException($"This update cannot be changed: it is {State.ToString().ToLowerInvariant()}.");
         }
 
-        var (key, body, pictures) = Checked(sender, text, images, publishAt, now);
-        Raise(new LinkedInUpdateEdited(key, body, pictures, publishAt, now, CheckedComment(firstComment)));
+        var (key, body, pictures, film) = Checked(sender, text, images, video, publishAt, now);
+        CheckRepost(Id, repostOf, pictures, film);
+        Raise(new LinkedInUpdateEdited(key, body, pictures, publishAt, now, CheckedComment(firstComment), film, repostOf));
     }
 
     public void Cancel(DateTimeOffset now)
@@ -277,8 +286,8 @@ public sealed class LinkedInUpdate : AggregateRoot
         CommentRetryAfter = null;
     }
 
-    private static (string Sender, string Text, IReadOnlyList<LinkedInUpdateImage> Images) Checked(
-        string sender, string text, IReadOnlyList<LinkedInUpdateImage> images, DateTimeOffset publishAt, DateTimeOffset now)
+    private static (string Sender, string Text, IReadOnlyList<LinkedInUpdateImage> Images, LinkedInUpdateVideo? Video) Checked(
+        string sender, string text, IReadOnlyList<LinkedInUpdateImage> images, LinkedInUpdateVideo? video, DateTimeOffset publishAt, DateTimeOffset now)
     {
         var key = (sender ?? "").Trim().ToLowerInvariant();
         var body = (text ?? "").Trim();
@@ -313,12 +322,37 @@ public sealed class LinkedInUpdate : AggregateRoot
             throw new DomainException("The same image is on the update twice.");
         }
 
+        var film = video is null ? null : video with { Title = (video.Title ?? "").Trim() };
+        if (film is not null && pictures.Count > 0)
+        {
+            throw new DomainException("LinkedIn takes images or a video on a post, not both: choose one.");
+        }
+
+        if (film is { Title.Length: 0 })
+        {
+            throw new DomainException("The video needs a title that says what it shows.");
+        }
+
         if (publishAt < now)
         {
             throw new DomainException("The publish time is in the past: give a time from now on.");
         }
 
-        return (key, body, pictures);
+        return (key, body, pictures, film);
+    }
+
+    // LinkedIn shows the reposted post under the text, with its own picture: a repost brings none.
+    private static void CheckRepost(LinkedInUpdateId id, LinkedInUpdateId? repostOf, IReadOnlyList<LinkedInUpdateImage> images, LinkedInUpdateVideo? video)
+    {
+        if (repostOf == id)
+        {
+            throw new DomainException("An update cannot repost itself.");
+        }
+
+        if (repostOf is not null && (images.Count > 0 || video is not null))
+        {
+            throw new DomainException("A repost shows the post it reposts, so it cannot carry images or a video of its own: leave them out.");
+        }
     }
 
     private void EnsureAttempting()
@@ -339,6 +373,8 @@ public sealed class LinkedInUpdate : AggregateRoot
                 Sender = e.Sender;
                 Text = e.Text;
                 Images = e.Images;
+                Video = e.Video;
+                RepostOf = e.RepostOf;
                 PublishAt = e.PublishAt;
                 State = LinkedInUpdateState.Scheduled;
                 ResetComment(e.FirstComment);
@@ -347,6 +383,8 @@ public sealed class LinkedInUpdate : AggregateRoot
                 Sender = e.Sender;
                 Text = e.Text;
                 Images = e.Images;
+                Video = e.Video;
+                RepostOf = e.RepostOf;
                 PublishAt = e.PublishAt;
                 State = LinkedInUpdateState.Scheduled;
                 Reason = null;

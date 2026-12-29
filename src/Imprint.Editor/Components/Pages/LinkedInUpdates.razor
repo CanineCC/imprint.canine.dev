@@ -68,8 +68,9 @@
                             <time datetime="@row.PublishAt.ToString("O")">@row.PublishAt.ToString("ddd d MMM yyyy, HH:mm") <span class="li-offset">UTC@(row.PublishAt.Offset < TimeSpan.Zero ? "−" : "+")@row.PublishAt.Offset.ToString(@"h\:mm")</span></time>
                             <span class="post-status li-state li-state-@row.State.ToString().ToLowerInvariant()" data-testid="linkedin-update-state">@Label(row.State)</span>
                         </div>
-                        <LinkedInUpdatePreview SenderName="@SenderName(row)" Text="@row.Text" Images="@row.Images"
-                                               PublishAt="@row.PublishAt" Library="@Library" FirstComment="@row.FirstComment" />
+                        <LinkedInUpdatePreview SenderName="@SenderName(row)" Text="@row.Text" Images="@row.Images" Video="@row.Video"
+                                               PublishAt="@row.PublishAt" Library="@Library" FirstComment="@row.FirstComment"
+                                               Reposted="@Reposted(row)" />
                         @if (row.Urn is { } urn)
                         {
                             <p class="li-meta"><a href="@($"https://www.linkedin.com/feed/update/{urn}/")" target="_blank" rel="noopener">See it on LinkedIn</a></p>
@@ -179,7 +180,13 @@
     private async Task Resolve(LinkedInUpdateRow row, string? urn) => await Commands.Run(new ResolveLinkedInUpdate(row.Id, urn));
 
     private string SenderName(LinkedInUpdateRow row) =>
-        Sites.Get(_site)?.LinkedInSenders.FirstOrDefault(s => s.Key == row.Sender)?.Name ?? row.Sender;
+        Sites.Get(row.SiteId)?.LinkedInSenders.FirstOrDefault(s => s.Key == row.Sender)?.Name ?? row.Sender;
+
+    // What the update reposts, as LinkedIn will show it: often the page's post, planned on another site.
+    private RenderFragment? Reposted(LinkedInUpdateRow row) => row.RepostOf is { } id && Updates.Get(id) is { } original
+        ? @<LinkedInUpdatePreview SenderName="@SenderName(original)" Text="@original.Text" Images="@original.Images" Video="@original.Video"
+                                  PublishAt="@original.PublishAt" Library="@Library" />
+        : null;
 
     // Where the first comment stands, in the words a person acts on.
     private static string CommentLabel(LinkedInUpdateRow row) => row.CommentState switch

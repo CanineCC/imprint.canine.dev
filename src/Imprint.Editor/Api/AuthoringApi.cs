@@ -13,6 +13,7 @@ using Imprint.Publishing;
 using Imprint.Authoring.Syndication;
 using Imprint.Editor.Auth;
 using Imprint.EventSourcing;
+using Microsoft.AspNetCore.Mvc;
 using AddNodeCmd = Imprint.Authoring.Features.Pages.AddNode.AddNode;
 using ChangeNavigationCmd = Imprint.Authoring.Features.Sites.ChangeNavigation.ChangeNavigation;
 using SetFooterCmd = Imprint.Authoring.Features.Sites.SetFooter.SetFooter;
@@ -1164,7 +1165,7 @@ public static class AuthoringApi
                     ? Results.Ok(new { assetId = assetId.Compact, status = "Pending" })
                     : Results.BadRequest(new { error = "upload failed", details = result.Errors });
             }
-        }).DisableAntiforgery();
+        }).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(Asset.MaxUploadBytes)); // the web server's own limit is 30 MB, less than a film
 
         // Attach a dark-mode rendition to an EXISTING asset — the headless twin of the editor's
         // AssetDarkVariant panel. Without this a headless caller can only ever upload a light

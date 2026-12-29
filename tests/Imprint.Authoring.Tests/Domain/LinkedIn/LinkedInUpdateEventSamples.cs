@@ -16,6 +16,10 @@ public sealed class LinkedInUpdateEventSamples : IEventSampleProvider
             yield return new LinkedInUpdateScheduled(LinkedInUpdateId.New(), SiteId.New(), "canine", "Hi", [], At, At, "Read it: https://canine.dev/");
             yield return new LinkedInUpdateEdited("jimmy", "Hi again", [], At.AddDays(1), At);
             yield return new LinkedInUpdateEdited("canine", "Hi again", [], At.AddDays(1), At, "Read it: https://canine.dev/");
+            yield return new LinkedInUpdateScheduled(LinkedInUpdateId.New(), SiteId.New(), "jimmy", "Hi", [], At, At, Video: new LinkedInUpdateVideo(AssetId.New(), "The film"));
+            yield return new LinkedInUpdateEdited("jimmy", "Hi again", [], At.AddDays(1), At, Video: new LinkedInUpdateVideo(AssetId.New(), "The film"));
+            yield return new LinkedInUpdateScheduled(LinkedInUpdateId.New(), SiteId.New(), "jimmy", "Hi", [], At, At, RepostOf: LinkedInUpdateId.New());
+            yield return new LinkedInUpdateEdited("jimmy", "Hi again", [], At.AddDays(1), At, RepostOf: LinkedInUpdateId.New());
             yield return new LinkedInUpdateCancelled(At);
             yield return new LinkedInUpdateAttempting("sha", At);
             yield return new LinkedInUpdatePosted("urn:li:share:1", At);
