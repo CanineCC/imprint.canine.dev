@@ -62,11 +62,15 @@ public sealed class LinkedInUpdateVideoClientTests : IDisposable
         public List<(string Method, string Url, string? Type, string? Version, byte[] Body)> Seen { get; } = [];
         public Queue<Func<HttpResponseMessage>> Answers { get; } = [];
 
+        /// <summary>Who each request said it came from.</summary>
+        public List<string?> Access { get; } = [];
+
         /// <summary>The answer once the queue is empty.</summary>
         public Func<HttpResponseMessage>? Then { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            Access.Add(request.Headers.Authorization?.ToString());
             Seen.Add((request.Method.Method, request.RequestUri!.AbsoluteUri, request.Content?.Headers.ContentType?.MediaType,
                 request.Headers.TryGetValues("Linkedin-Version", out var v) ? v.Single() : null,
                 request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(ct)));
@@ -93,8 +97,19 @@ public sealed class LinkedInUpdateVideoClientTests : IDisposable
         () => new HttpResponseMessage(code) { Content = new StringContent(body) };
 
     /// <summary>Two parts, of four bytes and of the rest: LinkedIn decides how the file is cut.</summary>
-    private static readonly Func<HttpResponseMessage> TwoParts = Answer(HttpStatusCode.OK,
-        $$$"""{"value":{"video":"{{{Video}}}","uploadToken":"token-1","uploadInstructions":[{"uploadUrl":"https://upload.test/1","firstByte":0,"lastByte":3},{"uploadUrl":"https://upload.test/2","firstByte":4,"lastByte":6}]}}""");
+    private static readonly Func<HttpResponseMessage> TwoParts = Parts((0, 3), (4, 6));
+
+    private static Func<HttpResponseMessage> Parts(params (long First, long Last)[] parts) => Answer(HttpStatusCode.OK, new JsonObject
+    {
+        ["value"] = new JsonObject
+        {
+            ["video"] = Video, ["uploadToken"] = "token-1",
+            ["uploadInstructions"] = new JsonArray([.. parts.Select((p, i) => new JsonObject
+            {
+                ["uploadUrl"] = $"https://upload.test/{i + 1}", ["firstByte"] = p.First, ["lastByte"] = p.Last,
+            })]),
+        },
+    }.ToJsonString());
 
     // LinkedIn's ETags are paths without the quotes the HTTP standard asks for; some are quoted. Both are taken as they are named.
     private static Func<HttpResponseMessage> Stored(string etag) => () =>
@@ -141,6 +156,7 @@ public sealed class LinkedInUpdateVideoClientTests : IDisposable
         Assert.Equal(new byte[] { 10, 11, 12, 13 }, _http.Seen[1].Body);
         Assert.Equal(new byte[] { 14, 15, 16 }, _http.Seen[2].Body);
         Assert.Equal("application/octet-stream", _http.Seen[1].Type);
+        Assert.All(_http.Access, access => Assert.Equal("Bearer access", access));
 
         var joined = Body(3)["finalizeUploadRequest"]!;
         Assert.Equal((Video, "token-1"), (joined["video"]!.GetValue<string>(), joined["uploadToken"]!.GetValue<string>()));
@@ -187,10 +203,12 @@ public sealed class LinkedInUpdateVideoClientTests : IDisposable
         Assert.False(AnythingPosted);
     }
 
-    [Fact]
-    public async Task Where_linkedin_does_not_let_the_sender_ask_about_the_video_the_post_is_made_and_linkedin_shows_it_when_ready()
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    public async Task Where_linkedin_does_not_let_the_sender_ask_about_the_video_the_post_is_made_and_linkedin_shows_it_when_ready(HttpStatusCode code)
     {
-        var result = await Post(Film, TwoParts, Stored("a"), Stored("b"), Answer(HttpStatusCode.OK), Answer(HttpStatusCode.Forbidden), Created);
+        var result = await Post(Film, TwoParts, Stored("a"), Stored("b"), Answer(HttpStatusCode.OK), Answer(code), Created);
 
         Assert.Equal(LinkedInSendStatus.Posted, result.Status);
     }
@@ -226,6 +244,69 @@ public sealed class LinkedInUpdateVideoClientTests : IDisposable
     public async Task An_answer_that_does_not_cover_the_whole_file_is_refused_before_anything_is_joined()
     {
         var result = await Post([.. Film, 17], TwoParts);
+
+        Assert.Equal(LinkedInSendStatus.Refused, result.Status);
+        Assert.Single(_http.Seen);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, false)]
+    [InlineData(HttpStatusCode.TooManyRequests, true)]
+    public async Task A_video_linkedin_will_not_begin_on_is_refused_with_its_answer(HttpStatusCode code, bool again)
+    {
+        var result = await Post(Film, Answer(code));
+
+        Assert.Equal((LinkedInSendStatus.Refused, again), (result.Status, result.Retryable));
+        Assert.Contains($"starting a video upload ({(int)code})", result.Reason);
+        Assert.Single(_http.Seen);
+    }
+
+    [Fact]
+    public async Task Parts_that_cannot_be_joined_mean_nothing_was_posted()
+    {
+        _http.Then = Status("AVAILABLE");
+
+        var result = await Post(Film, TwoParts, Stored("a"), Stored("b"), Answer(HttpStatusCode.Forbidden));
+
+        Assert.Equal((LinkedInSendStatus.Refused, false), (result.Status, result.Retryable));
+        Assert.Contains("joining the parts of the video", result.Reason);
+        Assert.Equal(4, _http.Seen.Count);
+    }
+
+    [Fact]
+    public async Task A_part_stored_without_an_id_is_refused_because_it_could_never_be_joined()
+    {
+        _http.Then = Answer(HttpStatusCode.OK);
+
+        var result = await Post(Film, TwoParts, Stored("\"\""));
+
+        Assert.Equal((LinkedInSendStatus.Refused, false), (result.Status, result.Retryable));
+        Assert.Contains("without giving it an id", result.Reason);
+        Assert.Equal(2, _http.Seen.Count);
+    }
+
+    [Fact]
+    public async Task Linkedins_own_wait_is_kept_before_the_film_is_sent_again()
+    {
+        var result = await Post(Film, TwoParts, () =>
+        {
+            var busy = new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("") };
+            busy.Headers.RetryAfter = new(TimeSpan.FromMinutes(17));
+            return busy;
+        });
+
+        Assert.Equal(TimeSpan.FromMinutes(17), result.RetryAfter);
+    }
+
+    /// <summary>A hole between two parts, and a part that ends before it begins: both add up to the right length.</summary>
+    [Theory]
+    [InlineData(0, 3, 5, 6, null, null)]
+    [InlineData(0, 3, 4, 2, 3, 6)]
+    public async Task Parts_that_do_not_follow_each_other_are_refused_before_anything_goes_up(long a, long b, long c, long d, int? e, int? f)
+    {
+        _http.Then = Stored("a");
+
+        var result = await Post(Film, e is null ? Parts((a, b), (c, d)) : Parts((a, b), (c, d), (e.Value, f!.Value)));
 
         Assert.Equal(LinkedInSendStatus.Refused, result.Status);
         Assert.Single(_http.Seen);

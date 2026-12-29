@@ -1,5 +1,6 @@
 using Imprint.Authoring.Domain;
 using Imprint.Authoring.Domain.LinkedIn;
+using Imprint.Authoring.Domain.LinkedIn.Events;
 using Imprint.Authoring.Domain.Sites;
 using Imprint.Authoring.Features.Assets;
 using Imprint.Authoring.Features.Assets.UploadAsset;
@@ -537,6 +538,24 @@ public sealed class LinkedInUpdateSchedulingTests
         Assert.Equal((80_000, 7), (linkedIn.Film!.Length, linkedIn.Film[^1]));
         await host.CatchUp();
         Assert.Equal(LinkedInUpdateState.Posted, host.Get<LinkedInUpdateList>().Get(id)!.State);
+    }
+
+    [Fact]
+    public async Task What_was_sent_is_recorded_with_its_video_so_two_films_under_the_same_text_are_told_apart()
+    {
+        await using var host = NewHost();
+        var site = await ASite(host);
+        var at = DateTimeOffset.UtcNow.AddMinutes(5);
+        var sent = new List<string>();
+        foreach (var name in new[] { "one.mp4", "two.mp4" })
+        {
+            var id = LinkedInUpdateId.New();
+            Assert.True((await ScheduleFilm(host, id, site, await AFile(host, name, "video/mp4", 80_000), at)).Succeeded);
+            await Poster(host, new FakeLinkedIn(), new FixedClock(at)).PostDueAsync(CancellationToken.None);
+            sent.Add(Assert.Single((await host.Store.ReadStream(id.Stream)).Select(e => e.Event).OfType<LinkedInUpdateAttempting>()).TextSha256);
+        }
+
+        Assert.NotEqual(sent[0], sent[1]);
     }
 
     [Theory]
