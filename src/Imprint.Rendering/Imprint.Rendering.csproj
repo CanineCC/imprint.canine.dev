@@ -31,6 +31,7 @@
     <EmbeddedResource Include="wwwroot/styles/imprint-site-caninecodeanalyzer.css" LogicalName="Imprint.Rendering.styles.imprint-site-caninecodeanalyzer.css" />
     <!-- canine.dev's look, built as "Canine Preview" and keyed to the site's name, which became "Canine" when it took over canine.dev (2026-11-05). -->
     <EmbeddedResource Include="wwwroot/styles/imprint-site-canine.css" LogicalName="Imprint.Rendering.styles.imprint-site-canine.css" />
+    <EmbeddedResource Include="wwwroot/styles/imprint-site-id0.css" LogicalName="Imprint.Rendering.styles.imprint-site-id0.css" />
     <!-- Self-hosted variable fonts referenced by imprint-marketing.css (@font-face).
          Embedded so the publisher writes them into every site's /fonts/ folder with no
          external CDN request — EU-resident, zero third parties. The wwwroot copies also

@@ -1,0 +1,141 @@
+/* imprint-site-id0.css: ID0's own rules, appended by the publisher to the ID0 site's sheet only (ThemeCss.SiteCss). */
+
+/* ID0's label face, named only by the rules below. */
+@font-face {
+  font-family: "Martian Mono";
+  src: url("/fonts/martian-var.woff2") format("woff2-variations");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/* ── ID0: THE MOON IS THE ZERO (owner, 2026-12-28) ────────────────────────────────────────────────
+   The look of ID0's films, brochures and countdown: near-black space, white Schibsted Grotesk at 850, light lilac for
+   the payoff of a heading, amber for the one line to remember, green for go and for nothing else. The header, the
+   first screen, a band that holds a photo, the last call and the footer are space in both themes; the bands between
+   them follow the reader's theme. */
+.ip-site-id0 {
+  --space: #020203; --lift: #c9c8f0; --amber: #ffc46b;
+  --go: light-dark(#0b6b38, #8ff0b0); --wait: light-dark(#8a5200, #ffc46b);
+  --font-mono: "Martian Mono", ui-monospace, Menlo, Consolas, monospace;
+  /* one moon across: the drawn mark, and every size that hangs on it */
+  --d: min(24vw, 32svh);
+}
+.ip-site-id0 :is(h1, h2) { font-weight: 850; letter-spacing: -0.032em; text-wrap: balance; }
+.ip-site-id0 h3 { font-weight: 750; letter-spacing: -0.01em; }
+.ip-site-id0 .ip-h-accent { color: light-dark(#5250a0, #c9c8f0); display: inline-block; }
+@media print, (forced-colors: active) { .ip-site-id0 .ip-h-accent { color: inherit; } }
+
+/* Space: dark in both themes. color-scheme flips the light-dark() tokens inside. */
+.ip-site-id0 .ip-site-header { background: var(--space); border-bottom-color: transparent; color-scheme: dark; }
+.ip-site-id0 .ip-site-footer { background: var(--space); color-scheme: dark; color: var(--ink); border-top: 1px solid rgb(255 255 255 / 0.12); margin-top: 0; }
+.ip-site-id0 :is(.ip-ap-hero, .ip-ap-cta, .ip-ap-steps:has(> .ip-stack > .ip-img)) {
+  background: var(--space); color-scheme: dark; color: #ffffff; position: relative; isolation: isolate; overflow: clip; border: 0;
+}
+.ip-site-id0 .ip-brand-logo svg { height: 28px; width: 28px; }
+
+/* Buttons: white on space, near-black on paper. */
+.ip-site-id0 :is(.ip-btn, .ip-header-cta) { border-radius: 8px; min-height: 46px; font-size: 16px; font-weight: 650; padding: 11px 22px; box-shadow: none; }
+.ip-site-id0 .ip-header-cta { min-height: 44px; font-size: 15px; padding: 9px 18px; }
+.ip-site-id0 :is(.ip-btn-primary, .ip-header-cta),
+.ip-site-id0 :is(.ip-btn-primary, .ip-header-cta):hover { background: light-dark(#14141c, #ffffff); color: light-dark(#ffffff, #050507); border-color: transparent; }
+.ip-site-id0 .ip-btn-secondary { background: transparent; color: light-dark(#14141c, #ffffff); border: 1px solid light-dark(#8b8b9e, #7c7c90); }
+.ip-site-id0 :is(.ip-btn, .ip-header-cta):hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.ip-site-id0 .ip-header-actions [data-theme-toggle],
+.ip-site-id0 .ip-nav-burger { width: 44px; height: 44px; }
+.ip-site-id0 :is(.ip-nav a, .ip-footer-group a) { font-size: 15px; }
+
+/* The first screen: the words to the left, one screen tall under the header. */
+body.ip-page.ip-site-id0 .ip-ap-hero { min-height: clamp(30rem, calc(100svh - 62px), 62rem); justify-content: center; padding-block: clamp(2rem, 5svh, 4.5rem); }
+body.ip-page.ip-site-id0 .ip-ap-hero > .ip-stack { align-items: flex-start; text-align: left; }
+body.ip-page.ip-site-id0 .ip-ap-hero > .ip-stack > :is(.ip-prose, h1) { margin-inline: 0; text-align: left; }
+body.ip-page.ip-site-id0 .ip-ap-hero h1 { font-size: clamp(2.5rem, 1.2rem + 4.2vw, 5.25rem); line-height: 1.02; max-width: 15ch; color: #ffffff; }
+body.ip-page.ip-site-id0 .ip-ap-hero > .ip-stack > .ip-prose:not(.ip-kicker) { font-size: clamp(1.125rem, 0.9rem + 0.8vw, 1.5rem); line-height: 1.45; color: #ffffff; max-width: 34em; }
+
+/* The front page's first screen carries the mark: a picture right after the headline is "ID" with the moon as its zero,
+   so the name at the end of the headline steps out of sight and stays for a screen reader. The picture's margins pull
+   its empty edge back, so the letters stand on the text's left line and the moon's light falls behind the words. */
+body.ip-page.ip-site-id0 .ip-ap-hero h1:has(+ .ip-img) { font-size: calc(var(--d) * 0.27); line-height: 1; max-width: none; text-wrap: nowrap; }
+.ip-site-id0 .ip-ap-hero h1:has(+ .ip-img) .ip-h-accent { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.ip-page.ip-site-id0 .ip-ap-hero h1 + .ip-img {
+  width: calc(var(--d) * 3.6667); height: calc(var(--d) * 1.9); max-width: none; border-radius: 0; z-index: -1;
+  background: radial-gradient(circle at 73.6% 50.2%, rgb(255 214 160 / 0.34) calc(var(--d) * 0.46), rgb(255 214 160 / 0.13) calc(var(--d) * 0.6), rgb(255 214 160 / 0.04) calc(var(--d) * 0.76), transparent calc(var(--d) * 0.93));
+  margin: calc(var(--d) * -0.33) 0 calc(var(--d) * -0.31) calc(var(--d) * var(--mark-in));
+}
+.ip-site-id0 { --mark-in: -0.503; }
+
+/* A photo first in the first screen, in the levels band or in the last call lies behind the words. */
+body.ip-page.ip-site-id0 main :is(.ip-ap-hero, .ip-ap-steps, .ip-ap-cta) > .ip-stack > .ip-img:first-child {
+  position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; object-position: center;
+}
+.ip-site-id0 :is(.ip-ap-hero, .ip-ap-steps, .ip-ap-cta):has(> .ip-stack > .ip-img:first-child)::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.ip-site-id0 .ip-ap-hero:has(> .ip-stack > .ip-img:first-child)::after { background: linear-gradient(90deg, rgb(2 2 3 / 0.86) 0, rgb(2 2 3 / 0.62) 45%, rgb(2 2 3 / 0.1) 80%), linear-gradient(0deg, var(--space) 0, transparent 22%); }
+.ip-site-id0 .ip-ap-steps:has(> .ip-stack > .ip-img:first-child)::after { background: linear-gradient(0deg, rgb(2 2 3 / 0.9) 0, rgb(2 2 3 / 0.78) 60%, rgb(2 2 3 / 0.55) 100%); }
+.ip-site-id0 .ip-ap-cta:has(> .ip-stack > .ip-img:first-child)::after { background: linear-gradient(90deg, rgb(2 2 3 / 0.8) 0, rgb(2 2 3 / 0.45) 38%, transparent 62%), linear-gradient(0deg, rgb(2 2 3 / 0.9) 0, transparent 26%); }
+
+/* The bands between: heads to the left, like the first screen, and room above and below. */
+body.ip-page.ip-site-id0 main .ip-section[class*="ip-ap-"]:not(.ip-ap-hero, .ip-ap-cta) { padding-block: clamp(3.25rem, 9svh, 6rem); border: 0; }
+body.ip-page.ip-site-id0 main .ip-section[class*="ip-ap-"]:not(.ip-ap-hero) > .ip-stack { align-items: flex-start; }
+body.ip-page.ip-site-id0 main .ip-section[class*="ip-ap-"]:not(.ip-ap-hero) > .ip-stack > :is(h2, .ip-prose) { text-align: left !important; margin-inline: 0; align-self: flex-start !important; }
+body.ip-page.ip-site-id0 main .ip-section[class*="ip-ap-"]:not(.ip-ap-hero) > .ip-stack > h2 { font-size: clamp(2rem, 1.2rem + 2.6vw, 3.5rem); line-height: 1.05; max-width: 20ch; }
+body.ip-page.ip-site-id0 main .ip-section[class*="ip-ap-"] > .ip-stack > .ip-kicker,
+body.ip-page.ip-site-id0 main .ip-section[class*="ip-ap-"] > .ip-stack > .ip-kicker strong {
+  font: 600 1.0625rem/1.3 var(--ip-font-heading); letter-spacing: 0; text-transform: none; color: var(--muted); max-width: none;
+}
+
+/* Cards: words on the ground with a line above them, not boxes. The two subscriptions are the only boxes on the page. */
+.ip-site-id0 :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid { gap: clamp(1.75rem, 3vw, 3rem) clamp(1.5rem, 2.6vw, 2.5rem); }
+.ip-site-id0 :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid > .ip-stack {
+  background: none; border: 0; border-top: 2px solid light-dark(#14141c, #c9c8f0); border-radius: 0; box-shadow: none; padding: 1.1rem 0 0; gap: 0.45rem; text-align: left; align-items: flex-start;
+}
+.ip-site-id0 :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid h3 { font-size: 1.375rem; line-height: 1.2; text-align: left; }
+.ip-site-id0 :is(.ip-ap-feature-grid, .ip-ap-steps) .ip-grid .ip-prose { font-size: 1.0625rem; line-height: 1.5; text-align: left; }
+
+/* Steps: the number is the picture, big as on the countdown. */
+.ip-site-id0 .ip-ap-steps .ip-grid > .ip-stack::before {
+  width: auto; height: auto; background: none; box-shadow: none; border: 0; border-radius: 0; display: block; margin: 0 0 0.35rem; padding: 0;
+  font: 850 4.5rem/0.8 var(--ip-font-heading); letter-spacing: -0.045em; color: light-dark(#14141c, #ffffff); font-variant-numeric: lining-nums;
+}
+
+/* Who says go: a launch board. Green is go, amber waits for a person. */
+.ip-site-id0 #who .ip-table-wrap { width: 100%; max-width: 52rem; border: 0; margin-top: 1rem; }
+.ip-site-id0 #who .ip-table { font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.375rem); width: 100%; border: 0; }
+.ip-site-id0 #who .ip-table :is(th, td) { padding: 0.8rem 1rem 0.8rem 0; border: 0; border-bottom: 1px solid var(--hairline); background: none; text-align: left; }
+.ip-site-id0 #who .ip-table th { font: 500 0.75rem/1.3 var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.ip-site-id0 #who .ip-table td:first-child { font-weight: 750; color: var(--heading); }
+.ip-site-id0 #who .ip-table td:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
+.ip-site-id0 #who .ip-table th:last-child { text-align: right; padding-right: 0; }
+.ip-site-id0 #who .ip-table :is(strong, em) { font-style: normal; font-weight: 700; }
+.ip-site-id0 #who .ip-table strong { color: var(--go); }
+.ip-site-id0 #who .ip-table em { color: var(--wait); }
+.ip-site-id0 #who .ip-table :is(strong, em)::before { content: ""; display: inline-block; width: 0.62em; height: 0.62em; border-radius: 50%; background: currentColor; margin-right: 0.5em; }
+
+/* The two subscriptions. The price line comes from the product's own list, in English only; the page says what it is per,
+   in the reader's language, on the line below, so the list's own unit is left out here. */
+.ip-site-id0 #begin .ip-grid > .ip-stack { border: 1px solid var(--hairline); border-radius: 12px; background: light-dark(#f5f5fa, #0f0f16); padding: clamp(1.4rem, 2.6vw, 2.25rem); }
+.ip-site-id0 #begin .ip-grid h3 { font-size: 1.875rem; }
+.ip-site-id0 #begin .ip-price { font-size: clamp(2.75rem, 2rem + 2vw, 4rem); font-weight: 850; letter-spacing: -0.03em; line-height: 1; margin: 1.1rem 0 0; color: var(--heading); font-family: var(--ip-font-heading); font-feature-settings: normal; font-variant-numeric: lining-nums; }
+.ip-site-id0 #begin .ip-price-unit { display: none; }
+.ip-site-id0 #begin .ip-grid > .ip-stack > .ip-stack { margin-top: auto; padding-top: 1.1rem; }
+
+/* The last call: the launch, with the words on its dark side and the whole rocket in view. */
+body.ip-page.ip-site-id0 main .ip-ap-cta > .ip-stack > .ip-img:first-child { object-position: 50% 0; }
+body.ip-page.ip-site-id0 .ip-ap-cta { min-height: clamp(32rem, 92svh, 60rem); justify-content: center; padding-block: 5rem; }
+body.ip-page.ip-site-id0 main .ip-ap-cta > .ip-stack > h2 { font-size: clamp(2.5rem, 1.2rem + 4.2vw, 5.25rem) !important; line-height: 1; max-width: 10ch !important; color: #ffffff; }
+body.ip-page.ip-site-id0 .ip-ap-cta .ip-prose, body.ip-page.ip-site-id0 .ip-ap-cta .ip-prose p { color: #ffffff; max-width: 27em; }
+body.ip-page.ip-site-id0 .ip-ap-cta .ip-prose-fine, body.ip-page.ip-site-id0 .ip-ap-cta .ip-prose-fine p { font-size: 0.8125rem; color: #c4c4d2; }
+
+/* Phones: the mark fills the line. */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .ip-site-id0 { --d: min(calc((100vw - 2.5rem) / 2.76), 30svh); }
+  html[lang="da"] body.ip-page.ip-site-id0 .ip-ap-hero h1:has(+ .ip-img) { font-size: calc(var(--d) * 0.335); }
+  html:not([lang="da"]) body.ip-page.ip-site-id0 .ip-ap-hero h1:has(+ .ip-img) { font-size: calc(var(--d) * 0.285); }
+  .ip-site-id0 .ip-ap-hero:has(> .ip-stack > .ip-img:first-child)::after { background: linear-gradient(0deg, var(--space) 0, rgb(2 2 3 / 0.6) 100%); }
+  .ip-site-id0 .ip-ap-cta:has(> .ip-stack > .ip-img:first-child)::after { background: linear-gradient(0deg, rgb(2 2 3 / 0.92) 0, rgb(2 2 3 / 0.55) 100%); }
+  .ip-site-id0 #who .ip-table { min-width: 0; font-size: 1rem; }
+}
+
+/* On paper the space prints white, so its lettering takes ink and the pictures behind it are left out. */
+@media print {
+  .ip-site-id0 main :is(.ip-ap-hero, .ip-ap-cta, .ip-ap-steps) :is(h1, h2, h3, p, strong, a, .ip-h-accent) { color: #000000 !important; }
+  .ip-site-id0 main :is(.ip-ap-hero, .ip-ap-cta, .ip-ap-steps) > .ip-stack > .ip-img { display: none; }
+}

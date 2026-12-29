@@ -233,6 +233,23 @@ public sealed class ThemeCssTests
         Assert.Equal(string.Empty, ThemeCss.SiteCss("Assay"));
     }
 
+    /// <summary>
+    /// ID0's own look: the moon is the zero, so the first screen is dark in both themes and the drawn mark stands in for
+    /// the name in the headline, which stays in the page for a screen reader. Shipped to the ID0 site alone.
+    /// </summary>
+    [Fact]
+    public void The_id0_look_ships_only_to_the_id0_site()
+    {
+        var css = ThemeCss.SiteCss("ID0");
+
+        Assert.Contains(".ip-site-id0 .ip-h-accent", css);
+        Assert.Contains("forced-colors: active", css);
+        Assert.Contains("Martian Mono", css);
+        Assert.DoesNotContain("ip-site-assert", css);
+        Assert.DoesNotContain("ip-site-id0", ThemeCss.MarketingCss);
+        Assert.DoesNotContain("ip-site-id0", ThemeCss.SiteCss("Assert"));
+    }
+
     [Fact]
     public void Structural_css_stays_within_the_size_budget()
     {
